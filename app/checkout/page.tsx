@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { additionalItemDeliveryMessage, deliveryCharges, freeDeliveryMessage, getDeliveryCharge, orderPolicies } from "@/config/order-policy";
 import { earliestDeliveryDate, vipDiscount } from "@/config/vip";
-import { ArrowLeft, ShoppingBag, CheckCircle2, Smartphone, Check } from "lucide-react";
+import { ArrowLeft, ShoppingBag, CheckCircle2 } from "lucide-react";
 
 function FormField({
   label,
@@ -53,7 +53,6 @@ function SectionHeading({ number, title }: { number: string; title: string }) {
 
 export default function CheckoutPage() {
   const { cart, cartTotal, clearCart } = useCart();
-  const [paymentMethod, setPaymentMethod] = useState("bkash");
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [createdOrderId, setCreatedOrderId] = useState<string | null>(null);
@@ -114,7 +113,7 @@ export default function CheckoutPage() {
           shipping,
           grand_total: grandTotal,
           items: cart,
-          payment_method: paymentMethod,
+          payment_method: "cod",
           delivery_date: data.get("delivery_date"),
           note_card_message: data.get("note_card_message") ?? "",
           preferred_delivery_time: data.get("preferred_delivery_time") ?? "",
@@ -123,11 +122,6 @@ export default function CheckoutPage() {
 
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || "Order failed");
-      if (result.paymentUrl) {
-        sessionStorage.setItem(`payment-cart-${result.orderId}`, JSON.stringify(cart));
-        window.location.assign(result.paymentUrl);
-        return;
-      }
       if (result.orderId) {
         setCreatedOrderId(result.orderId);
       }
@@ -347,42 +341,10 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              <fieldset className="mt-6 min-w-0 space-y-3">
-                <legend className="mb-3 text-sm font-semibold text-text">Payment method</legend>
-                {[
-                  { value: "bkash", label: "bKash", description: "Pay now with your bKash account.", Icon: Smartphone },
-                  { value: "nagad", label: "Nagad", description: "Pay now with your Nagad account.", Icon: Smartphone },
-                ].map(({ value, label, description, Icon }) => (
-                  <label key={value} className="group block cursor-pointer">
-                    <input
-                      type="radio"
-                      name="payment_method"
-                      value={value}
-                      checked={paymentMethod === value}
-                      onChange={() => setPaymentMethod(value)}
-                      aria-describedby={`payment-${value}-description`}
-                      className="peer sr-only"
-                    />
-                    <span className="flex items-center gap-3 rounded-2xl border border-primary/15 bg-white p-4 transition-colors group-hover:border-primary/40 peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary">
-                      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${value === "bkash" ? "bg-[#e2136e]/10 text-[#e2136e]" : "bg-orange-50 text-orange-600"}`}>
-                        {value === "bkash" ? (
-                          <Image src="/images/bkash.svg" alt="" width={44} height={32} className="h-auto w-11" />
-                        ) : (
-                          <Icon size={22} strokeWidth={1.7} aria-hidden="true" />
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={`block text-sm font-semibold ${value === "bkash" ? "text-[#e2136e]" : "text-orange-600"}`}>{label}</span>
-                        <span id={`payment-${value}-description`} className="mt-1 block text-xs leading-relaxed text-text/60">{description}</span>
-                      </span>
-                      <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${paymentMethod === value ? "border-primary bg-primary text-white" : "border-primary/25 bg-white"}`}>
-                        {paymentMethod === value && <Check size={13} strokeWidth={3} />}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-              <p className="mt-3 text-xs leading-relaxed text-text/60">Use your selected payment method on the payment page.</p>
+              <div className="mt-6 rounded-xl border border-primary/15 bg-primary/5 p-4">
+                <p className="text-sm font-semibold">Cash on Delivery</p>
+                <p className="mt-1 text-xs text-text/60">Pay the total amount when your order arrives.</p>
+              </div>
               <div className="mt-5 rounded-xl border border-primary/15 bg-primary/5 p-4">
                 <p className="mb-3 text-sm font-semibold text-text">Before placing your order</p>
                 <ul className="space-y-2 text-xs leading-relaxed text-text/70">
@@ -400,7 +362,7 @@ export default function CheckoutPage() {
                 disabled={loading || !account || !!accountError}
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-primary py-3.5 text-sm font-bold uppercase tracking-widest text-white shadow-md transition-all hover:bg-text hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-70 active:scale-95"
               >
-                {loading ? "Please wait..." : paymentMethod === "bkash" ? "Pay with bKash" : "Pay with Nagad"}
+                {loading ? "Please wait..." : "Place Order"}
               </button>
 
               <p className="mt-3 text-center text-xs text-text/40">

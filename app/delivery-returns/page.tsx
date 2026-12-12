@@ -3,7 +3,7 @@ import { additionalItemDeliveryMessage, deliveryCharges, freeDeliveryMessage, or
 
 export const metadata = {
   title: "Delivery & Returns | LilyPique",
-  description: "Order notice, advance payments, returns and delivery charges at LilyPique.",
+  description: "Order notice, cash on delivery, returns and delivery charges at LilyPique.",
 };
 
 export default function DeliveryReturnsPage() {

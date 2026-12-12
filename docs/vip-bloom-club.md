@@ -27,11 +27,9 @@ Do not roll back just the application after opening customer signups: the old ap
 
 ## Payments
 
-Keep `RUPANTORPAY_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and HTTPS `SITE_URL` configured on the server. Enable bKash and Nagad in the RupantorPay wallet settings. The hosted checkout API does not document a method-preselection parameter; customers must use the method selected on LilyPique. Verification rejects a different method.
+Checkout accepts Cash on Delivery only. New orders are unpaid until collected. Run `20261212_cash_on_delivery.sql` once to update future order defaults. Historical order and membership payment records remain intact.
 
-Membership costs ৳1,500 once. Only authenticated provider verification of a completed BDT payment with matching amount, method, transaction ID, membership ID and secret token activates lifetime membership. Browser redirects alone cannot activate it. Callback retries are idempotent. Unique account and phone constraints prevent concurrent duplicate registrations.
-
-Pending memberships resume their saved provider checkout session. Provider timeouts retain the pending registration to prevent accidental duplicate payment. If a session is missing or expired, support should investigate in the provider dashboard; do not delete a pending record or create another payment without checking for existing charges. Admin → VIP Members can verify a provider transaction ID against the saved membership and token; it cannot activate unpaid memberships manually.
+RupantorPay has been removed. New membership purchases and provider callbacks are disabled. Existing active memberships retain their benefits. Pending membership customers should contact support to resolve historical payments; the app no longer verifies provider transactions.
 
 ## Member benefits
 
@@ -41,12 +39,12 @@ Pending memberships resume their saved provider checkout session. Provider timeo
 - Delivery date must be at least four Bangladesh calendar days ahead, enforced on client and server for every order.
 - Mark products as VIP early access in Admin → VIP Members. Use draft status while preparing a launch; activate after marking it. Turn early access off for public release. Database policies protect lists, direct detail URLs and variants; checkout also rejects early-access purchases by nonmembers. Product image URLs in the existing public image bucket are not private media.
 - Customers see membership status and recent account-linked orders in My Account. Guest orders remain supported and are not retroactively claimed by phone/email matching.
-- Online checkout collects full payment. Partial advances remain arranged through contact; automated deposits and balance collection are not implemented.
+- Orders are payable in full on delivery.
 
 ## Verification
 
 ```sh
-node --test --test-isolation=none tests/rupantorpay.test.cjs tests/vip.test.cjs
+node tests/vip.test.cjs
 npx tsc --noEmit
 ```
 
@@ -59,6 +57,4 @@ NODE_PATH=/tmp/lily-vip-db-check/node_modules node tests/vip-rls.cjs
 
 This creates an in-memory PostgreSQL database, applies the actual order/payment/VIP migrations against a minimal catalog fixture, and checks anonymous, pending-member, active-member, other-customer and admin access. It also tests direct database and storage mutations against the previous broad authenticated policies. It does not change production data.
 
-Before launch, verify on a staging project: guest and member checkout; email sign-in links for both new and returning customers; successful, cancelled and pending bKash/Nagad membership payments; repeated and late webhooks; duplicate join requests; another customer attempting admin pages, APIs and direct database writes; early-access visibility and direct product checkout; correct delivery/discount totals; complimentary note-card and time preference display in admin.
-
-Local tests mock Supabase and the payment gateway. They do not prove that migrations, email delivery or live payments work against the deployed services.
+Before launch, verify guest and member COD checkout, order confirmation and cart clearing, account sign-in, admin access restrictions, delivery and discount totals, and fulfillment details. Local tests mock Supabase; they do not prove live database or email behavior.

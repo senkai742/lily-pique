@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { orderDatabase, paymentOrigin, rupantorRequest } from "@/lib/rupantorpay";
+import { orderDatabase } from "@/lib/order-database";
 import { getDeliveryCharge } from "@/config/order-policy";
 import { customerContext } from "@/lib/customer";
 import { validDeliveryDate, vipDiscount } from "@/config/vip";
-import { randomUUID } from "node:crypto";
 
 export async function POST(req: NextRequest) {
   try {
@@ -37,15 +36,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Please select a delivery area and agree to the order policies." }, { status: 400 });
     }
 
-    const paymentMethod = body.payment_method ?? "bkash";
-    if (!["bkash", "nagad"].includes(paymentMethod) ||
+    const paymentMethod = body.payment_method ?? "cod";
+    if (paymentMethod !== "cod" ||
         ![first_name, last_name, email, phone, address, city, district, postal_code]
           .every(value => typeof value === "string" && value.trim().length > 0 && value.length <= 500) ||
         !Array.isArray(items) || items.length === 0 || items.length > 100) {
       return NextResponse.json({ error: "Please check your contact details and cart." }, { status: 400 });
-    }
-    if (!process.env.RUPANTORPAY_API_KEY || !process.env.SITE_URL) {
-      return NextResponse.json({ error: "Online payment is currently unavailable. Please try again later." }, { status: 503 });
     }
     const pricedItems = [];
     for (const item of items) {
@@ -74,7 +70,6 @@ export async function POST(req: NextRequest) {
     if (typeof body.grand_total !== "number" || !Number.isFinite(body.grand_total) || Math.round(body.grand_total * 100) !== Math.round(grand_total * 100)) {
       return NextResponse.json({ error: "Your prices or membership status changed. Refresh checkout before paying." }, { status: 409 });
     }
-    const paymentToken = randomUUID();
 
     // Insert the order
     const { data: order, error: orderError } = await supabase
@@ -101,8 +96,8 @@ export async function POST(req: NextRequest) {
         grand_total,
         status: "pending",
         payment_method: paymentMethod,
-        payment_status: "pending",
-        payment_token: paymentToken,
+        payment_status: "unpaid",
+        payment_token: null,
       })
       .select("id")
       .single();
@@ -134,26 +129,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Failed to save order items" }, { status: 500 });
     }
 
-    {
-      try {
-        const origin = paymentOrigin();
-        const params = new URLSearchParams({ order: order.id, token: paymentToken! });
-        const resultUrl = `${origin}/checkout/payment?${params}`;
-        const payment = await rupantorRequest("checkout", {
-          fullname: `${first_name} ${last_name}`, email, amount: String(grand_total),
-          success_url: resultUrl, cancel_url: resultUrl,
-          webhook_url: `${origin}/api/payments/rupantorpay?${params}`,
-          metadata: { order_id: order.id, payment_token: paymentToken, phone },
-        });
-        if (![true, 1].includes(payment.status) || typeof payment.payment_url !== "string") throw new Error("Checkout failed");
-        const paymentUrl = new URL(payment.payment_url);
-        if (paymentUrl.protocol !== "https:" || paymentUrl.hostname !== "payment.rupantorpay.com") throw new Error("Invalid payment URL");
-        return NextResponse.json({ orderId: order.id, paymentUrl: paymentUrl.href }, { status: 201 });
-      } catch {
-        // Retain the order: a provider timeout can occur after a payment session is created.
-        return NextResponse.json({ error: "Unable to start payment. Please try again.", orderId: order.id }, { status: 502 });
-      }
-    }
+    return NextResponse.json({ orderId: order.id }, { status: 201 });
 
   } catch (err) {
     console.error("Unexpected error:", err);

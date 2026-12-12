@@ -172,7 +172,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
           <div className="mb-8 flex flex-col gap-3 text-sm text-zinc-600">
             <div className="flex items-center gap-3">
               <Truck size={18} className="text-primary" />
-              <span>Advance Payment Required · No Cash on Delivery</span>
+              <span>Cash on Delivery</span>
             </div>
             <div className="flex items-center gap-3">
               <FileText size={18} className="text-primary" />
