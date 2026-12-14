@@ -2,7 +2,8 @@ import { createClient } from "@/utils/supabase/server";
 import { dhakaDate } from "@/lib/deliveries";
 import OrdersTable, { type Order } from "./OrdersTable";
 
-export default async function AdminOrders() {
+export default async function AdminOrders({searchParams}:{searchParams:Promise<{focus?:string}>}) {
+  const {focus}=await searchParams;
   const supabase = await createClient();
 
   const { data: orders, error } = await supabase
@@ -40,7 +41,7 @@ export default async function AdminOrders() {
       {error ? (
         <p role="alert">Couldn’t load orders. Refresh and try again.</p>
       ) : (
-        <OrdersTable orders={rows} today={dhakaDate()} />
+        <OrdersTable key={focus} focus={focus} orders={rows} today={dhakaDate()} />
       )}
     </div>
   );

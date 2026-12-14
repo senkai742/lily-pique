@@ -1,3 +1,4 @@
+import {notifyAdmins} from "@/lib/admin-alerts";
 import { notifyCustomer } from "@/lib/transactional-email";
 import { NextRequest, NextResponse } from "next/server";
 import { orderDatabase } from "@/lib/order-database";
@@ -130,6 +131,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Failed to save order items" }, { status: 500 });
     }
 
+    notifyAdmins("order",order.id);
     notifyCustomer(email,{kind:"receipt",id:order.id,items:pricedItems,total:grand_total,delivery:body.delivery_date,discount,shipping});
     return NextResponse.json({ orderId: order.id }, { status: 201 });
 

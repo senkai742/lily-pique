@@ -41,7 +41,12 @@ export async function proxy(request: NextRequest) {
 
   // Block unauthenticated access to the dashboard
   if (isAdminDashboard && !user) {
-    return redirectWithCookies('/admin')
+    const login=redirectWithCookies('/admin')
+    const open=request.nextUrl.searchParams.get("open")
+    if(request.nextUrl.pathname==="/admin/dashboard/notifications" && open && /^[a-f0-9-]{36}$/i.test(open)){
+      login.cookies.set("lp-open-alert",open,{httpOnly:true,sameSite:"lax",maxAge:600,path:"/admin"})
+    }
+    return login
   }
 
   // Redirect already-authenticated users away from the login page

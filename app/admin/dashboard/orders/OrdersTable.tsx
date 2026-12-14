@@ -70,15 +70,15 @@ function fmt(date: string) {
   });
 }
 
-export default function OrdersTable({ orders: initialOrders, today }: { today: string; orders: Order[] }) {
+export default function OrdersTable({ orders: initialOrders, today,focus }: { focus?:string; today: string; orders: Order[] }) {
   const router = useRouter();
   const [orders, setOrders] = useState<Order[]>(initialOrders);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(focus??null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const [view, setView] = useState("queue");
   const [date, setDate] = useState("");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(focus??"");
   const [status, setStatus] = useState("");
   const [zone, setZone] = useState("");
   const filters = [

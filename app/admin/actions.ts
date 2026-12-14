@@ -1,5 +1,7 @@
 'use server'
 
+import { cookies } from "next/headers";
+import {disconnectDevice} from "@/lib/push-device";
 import { redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
 
@@ -18,11 +20,18 @@ export async function login(prevState: { error: string } | null, formData: FormD
   const { data: isAdmin } = await supabase.rpc('is_admin')
   if (!isAdmin) return { error: 'This account does not have admin access.' }
 
+  const jar=await cookies()
+  const open=jar.get("lp-open-alert")?.value
+  if(open && /^[a-f0-9-]{36}$/i.test(open)){
+    jar.set("lp-open-alert","",{path:"/admin",maxAge:0})
+    redirect("/admin/dashboard/notifications?open="+open)
+  }
   redirect('/admin/dashboard')
 }
 
 export async function logout() {
   const supabase = await createClient()
-  await supabase.auth.signOut()
+  await disconnectDevice();
+  await supabase.auth.signOut({scope:"local"})
   redirect('/admin')
 }

@@ -50,6 +50,7 @@ function checkoutFixture({ active = false, signedIn = false, earlyAccess = false
     }; return query;
   } };
   const handler = load('app/api/orders/route.ts', {
+    '@/lib/admin-alerts': {notifyAdmins: (kind,id)=>captured.alert={kind,id}},
     '@/lib/transactional-email': {notifyCustomer: (email,event)=>captured.notifications.push({email,event})},
     'next/server': { NextResponse: Response },
     '@/lib/order-database': { orderDatabase: () => db },
@@ -155,17 +156,19 @@ test('manual payment IDs normalize case and reject invalid input', () => {
   for (const value of [null, 'short', '<script>bad</script>', 'ABC 1234567']) assert.equal(manualPayment.normalizeTransactionId(value), null);
 });
 function manualJoinFixture({ user = { id: 'user-1', email: 'member@example.com', email_confirmed_at: 'today' }, membership = null, configured = true, duplicate = false, changes = {} } = {}) {
-  let saved = null;
+  let saved = null, alert = null;
   const route = load('app/api/vip-membership/route.ts', {
+    '@/lib/admin-alerts': {notifyAdmins:(kind,id)=>alert={kind,id}},
     '@/lib/customer': { customerContext: async () => ({ user, membership }) },
     '@/config/vip': policy,
     '@/lib/vip-manual-payment': configured ? manualPayment : { ...manualPayment, membershipPaymentSettings: () => null },
-    '@/lib/order-database': { orderDatabase: () => ({ from: () => ({ insert: async value => { saved = value; return { error: duplicate ? { code: '23505' } : null }; } }) }) },
+    '@/lib/order-database': { orderDatabase: () => ({ from: () => ({ insert: value => { saved = value; return {select:()=>({single:async()=>({ data:{id:'member-1'},error:duplicate?{code:'23505'}:null })})}; } }) }) },
   });
-  return { saved: () => saved, call: () => route.POST({ json: async () => ({ full_name: 'Member', phone: '01712345678', transaction_id: 'abc1234567', terms_accepted: true, fee: 1, status: 'active', ...changes }) }) };
+  return { alert:()=>alert, saved: () => saved, call: () => route.POST({ json: async () => ({ full_name: 'Member', phone: '01712345678', transaction_id: 'abc1234567', terms_accepted: true, fee: 1, status: 'active', ...changes }) }) };
 }
 test('manual request always saves pending with server-controlled fee and identity', async () => {
   const f = manualJoinFixture(); assert.equal((await f.call()).status, 201);
+  assert.deepEqual(f.alert(),{kind:'membership',id:'member-1'});
   assert.equal(f.saved().fee, 1500); assert.equal(f.saved().status, 'pending');
   assert.equal(f.saved().user_id, 'user-1'); assert.equal(f.saved().payment_method, 'bkash');
   assert.equal(f.saved().submitted_transaction_id, 'ABC1234567'); assert.equal(f.saved().payment_transaction_id, undefined);
@@ -226,6 +229,7 @@ test('pending VIPs first, FIFO within groups, completed orders leave the queue',
 test('only successful orders schedule a receipt with server totals', async () => {
   const f=checkoutFixture({active:true});
   assert.equal((await f.call()).status,201);
+  assert.deepEqual(f.captured.alert,{kind:'order',id:'order-1'});
   assert.equal(f.captured.notifications.length,1);
   const {email,event}=f.captured.notifications[0];
   assert.equal(email,'test@example.com');
@@ -233,6 +237,7 @@ test('only successful orders schedule a receipt with server totals', async () =>
   assert.equal(event.discount,150);
   const bad=checkoutFixture({bodyChanges:{grand_total:0}});
   await bad.call();
+  assert.equal(bad.captured.alert,undefined);
   assert.equal(bad.captured.notifications.length,0);
 });
 test('delivery order uses Dhaka dates and VIP priority within each day',()=>{
@@ -293,7 +298,7 @@ test('reorder checks ownership and current variants before adding anything',asyn
     single:async()=>({data:{order_items:[{product_id:pid,color:'Pink',quantity:2}]}}),
     then(resolve){resolve({data:available?[{id:pid,name:'Lily',product_variants:[{color:'Pink',images:['/images/hero-floral.png'],price:850}]}]:[]})}
   })};
-  const {reorderItems}=load('app/account/actions.ts',{'next/navigation':{},'@/utils/supabase/server':{createClient:async()=>db}});
+  const {reorderItems}=load('app/account/actions.ts',{'@/lib/push-device':{},'next/navigation':{},'@/utils/supabase/server':{createClient:async()=>db}});
   const [item]=await reorderItems('abc');
   assert.equal(item.quantity,2);
   assert.equal(item.price,850);
@@ -317,4 +322,45 @@ test('Resend delivery uses a single recipient and runs after the response',async
   assert.deepEqual(calls[0].body.to,['buyer@example.com']);
   assert.equal(calls[0].headers['Idempotency-Key'],'membership-abc');
   assert.match(calls[0].body.subject,/active/);
+});
+
+function staffFixture({owner=true,send=true}={}){
+  const calls=[];
+  const user={id:'11111111-1111-1111-1111-111111111111'};
+  const invitation='22222222-2222-2222-2222-222222222222';
+  const db={auth:{getUser:async()=>({data:{user}})},rpc:async(name,params)=>{
+    if(name==='is_store_owner')return {data:owner};
+    calls.push(params.operation);
+    return {data:invitation};
+  }};
+  const actions=load('app/admin/dashboard/settings/staff-actions.ts',{
+    'next/cache':{revalidatePath:()=>{}},
+    'next/navigation':{redirect:url=>{throw Error(url)}},
+    '@/utils/supabase/server':{createClient:async()=>db},
+    '@/lib/transactional-email':{sendStaffInvitation:async(email)=>{calls.push(email);return send}}
+  },{process:{env:{RESEND_API_KEY:'mock'}}});
+  const form=new FormData();
+  form.set('operation','invite');form.set('email','New@Example.com');
+  return {calls,run:()=>actions.manageStaff(form)};
+}
+test('non-owner cannot send staff invitations',async()=>{
+  const f=staffFixture({owner:false});
+  await assert.rejects(f.run,/staff=denied/);
+  assert.deepEqual(f.calls,[]);
+});
+test('failed staff email cancels only the created invitation',async()=>{
+  const f=staffFixture({send:false});
+  await assert.rejects(f.run,/staff=mail_failed/);
+  assert.deepEqual(f.calls,['invite','new@example.com','cancel']);
+});
+test('owner invitation uses LilyPique branding and requires account verification',async()=>{
+  const f=staffFixture();
+  await assert.rejects(f.run,/staff=invited/);
+  assert.deepEqual(f.calls,['invite','new@example.com']);
+  const {renderEmail}=load('lib/transactional-email.ts',{'next/server':{},'@/lib/money':load('lib/money.ts'),'@/config/vip':policy});
+  const invite=renderEmail({kind:'staff',id:'internal-only'});
+  assert.match(invite.subject,/LilyPique/);
+  assert.match(invite.html,/account\?invite=1/);
+  assert.doesNotMatch(invite.html,/internal-only/);
+  assert.match(invite.text,/Verify your email/);
 });

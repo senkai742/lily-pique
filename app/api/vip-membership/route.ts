@@ -1,3 +1,4 @@
+import {notifyAdmins} from "@/lib/admin-alerts";
 import { customerContext } from "@/lib/customer";
 import { orderDatabase } from "@/lib/order-database";
 import { normalizePhone, VIP_FEE } from "@/config/vip";
@@ -15,11 +16,12 @@ export async function POST(request: Request) {
     if (!phone || !transaction || typeof body.full_name !== "string" || !body.full_name.trim() || body.full_name.length > 120 || body.terms_accepted !== true) {
       return Response.json({ error: "Enter your name, phone number and bKash transaction ID, and accept the member terms." }, { status: 400 });
     }
-    const { error } = await orderDatabase().from("vip_memberships").insert({
+    const {data:requestRow, error } = await orderDatabase().from("vip_memberships").insert({
       user_id: user.id, email: user.email, full_name: body.full_name.trim(), phone,
       fee: VIP_FEE, status: "pending", payment_method: "bkash", submitted_transaction_id: transaction,
-    });
+    }).select("id").single();
     if (error) return Response.json({ error: error.code === "23505" ? "A request already exists for this account, phone or transaction ID. Please contact us." : "Unable to save your request. Please try again." }, { status: error.code === "23505" ? 409 : 500 });
+    notifyAdmins("membership",requestRow!.id);
     return Response.json({ submitted: true }, { status: 201 });
   } catch {
     return Response.json({ error: "Unable to submit your request. Please try again." }, { status: 500 });

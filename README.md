@@ -58,3 +58,28 @@ Members submit the ৳1,500 payment transaction ID. Admin → VIP Bloom Club lis
 3. In **My Account**, save contact details and an address. Checkout selects the newest saved address. Test with your own inbox and confirm the order receipt, order status update and VIP activation messages in Resend.
 
 Supabase SMTP still handles sign-up and password reset. The application sends order and membership emails from `noreply@lilypique.com` after a successful change. Missing credentials or delivery failures are logged in the server logs. There is no automatic retry.
+
+### Android admin alerts
+
+1. Run `supabase/migrations/20261216_admin_notifications.sql` in Supabase → SQL Editor after the VIP schema.
+2. In Vercel → Project → Settings → Environment Variables, copy `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` from the local `.env.local` file into Production. Keep the private key secret. Deploy the updated application. Reuse this pair across deployments.
+3. On each Android device, open the production site in Chrome, sign in at `/admin`, then go to Settings → Enable notifications → Allow. Tap Send test notification. Check Android and Chrome notification permissions if the alert does not appear.
+
+Only enrolled admin devices receive push. The dashboard bell shows each admin’s history whether or not they enable push. Closing a tab or normal session expiry leaves the subscription in place. Sign out or disable notifications on that device to disconnect it. Removing an admin from `admin_users` removes all their subscriptions. Push delivery is best effort. Force-stopping Chrome, battery restrictions, offline devices and disabled notifications can delay or prevent it.
+
+### Admin management
+
+1. In **Supabase → SQL Editor**, run `supabase/migrations/20261217_admin_management.sql` once. The sole existing admin becomes owner automatically.
+2. If you have multiple admins, replace the email below with the intended existing admin’s verified email and run this once. Check that it returns one row.
+
+```sql
+update public.admin_users a set is_owner = true
+from auth.users u
+where a.user_id = u.id and u.email_confirmed_at is not null
+  and lower(u.email) = lower('OWNER_EMAIL_HERE')
+  and not exists (select 1 from public.admin_users where is_owner)
+returning a.user_id;
+```
+
+3. Deploy the updated site. Set `RESEND_API_KEY` in Vercel for invitation emails. Keep Supabase email confirmation enabled.
+4. As owner, open **Admin → Settings → Admin management**. Promote an existing verified user by email for immediate access, or invite someone to accept in My Account within seven days. Resending replaces the pending invitation. Removing admin access preserves the customer account. The owner cannot be removed in the dashboard.

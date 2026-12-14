@@ -4,15 +4,15 @@
 
 Apply migrations in filename order, including `20261117_add_nagad_payments.sql` and `20261117_vip_bloom_club.sql`, before deploying the new app. The VIP migration adds membership records, customer-linked orders, fulfillment fields, order priority and customer-safe row-level security.
 
-**Before enabling customer registration**, run this in the Supabase SQL Editor for each existing staff account, using its actual email:
+**Before enabling customer registration**, run this in the Supabase SQL Editor for the first owner account on a new installation, using its verified email before the admin management migration:
 
 ```sql
 INSERT INTO public.admin_users (user_id)
-SELECT id FROM auth.users WHERE lower(email) = lower('YOUR_ADMIN_EMAIL')
+SELECT id FROM auth.users WHERE lower(email) = lower('YOUR_ADMIN_EMAIL') AND email_confirmed_at IS NOT NULL
 ON CONFLICT DO NOTHING;
 ```
 
-Only these explicitly listed users can access admin pages, manage products or edit orders. Existing staff accounts keep their passwords. Never add customer accounts to this table. This replaces the previous assumption that every authenticated user is staff.
+Only these explicitly listed users can access admin pages, manage products or edit orders. Existing staff accounts keep their passwords. Use [Admin management](../README.md#admin-management) to invite, promote or remove staff after setup. This replaces the previous assumption that every authenticated user is staff.
 
 Do not roll back just the application after opening customer signups: the old app assumes all authenticated users are admins. Keep the new database restrictions and admin checks in place.
 

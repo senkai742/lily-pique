@@ -1,3 +1,4 @@
+import { acceptStaffInvitation } from "@/app/admin/dashboard/settings/staff-actions";
 import EmptyOrders from "./EmptyOrders";
 import { Crown, Package, Flower2, KeyRound, LogOut } from "lucide-react";
 import { customerDetails } from "@/lib/address-book";
@@ -16,9 +17,15 @@ export const metadata = { title: "My Account | LilyPique" };
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ signin?: string; password?: string; notice?: string; page?: string }>;
+  searchParams: Promise<{
+    signin?: string;
+    password?: string;
+    notice?: string;
+    page?: string;
+    invite?: string;
+  }>;
 }) {
-  const { signin, password, notice, page } = await searchParams;
+  const { signin, password, notice, page, invite } = await searchParams;
   const context = await customerContext();
   const { db, user, membership } = context;
   if (!user)
@@ -26,7 +33,9 @@ export default async function AccountPage({
       <main className="mx-auto max-w-lg px-6 py-20">
         <h1 className="mb-3 font-serif text-4xl">Your LilyPique account</h1>
         <p className="mb-8 text-sm text-text/60">
-          Sign in or create an account to join VIP Bloom Club and view your orders.
+          {invite === "1"
+            ? "Sign in or create an account with the invited email, then verify it to review your admin invitation."
+            : "Sign in or create an account to join VIP Bloom Club and view your orders."}
         </p>
         <AccountSignIn />
         {signin === "expired" && (
@@ -38,7 +47,7 @@ export default async function AccountPage({
     );
   const active = membership?.status === "active";
   const current = Math.max(1, Math.min(100000, Number.parseInt(page ?? "1", 10) || 1));
-  const [{ data: orders, error, count }, details, savings] = await Promise.all([
+  const [{ data: orders, error, count }, details, savings, invitation] = await Promise.all([
     db
       .from("orders")
       .select(
@@ -50,8 +59,10 @@ export default async function AccountPage({
       .range((current - 1) * 10, current * 10 - 1),
     customerDetails(context),
     active ? db.rpc("my_vip_savings") : null,
+    db.rpc("my_admin_invite"),
   ]);
   const notices: Record<string, string> = {
+    invite_failed: "This invitation is no longer available. Ask the owner for a new invitation.",
     profile: "Contact details updated.",
     address: "Address saved.",
     removed: "Address removed.",
@@ -96,6 +107,31 @@ export default async function AccountPage({
           </form>
         </div>
       </div>
+      {invitation.data ? (
+        <form
+          action={acceptStaffInvitation}
+          className="mb-6 rounded-2xl border border-primary/30 bg-white p-6"
+        >
+          <input type="hidden" name="id" value={invitation.data} />
+          <h2 className="font-serif text-2xl">LilyPique admin invitation</h2>
+          <p className="my-3 text-sm">
+            The store owner invited you to manage orders, products, customers and VIP memberships.
+          </p>
+          <LoadingButton
+            loadingText="Accepting…"
+            className="rounded-full bg-[#684366] px-5 py-3 text-sm font-medium text-white"
+          >
+            Accept invitation
+          </LoadingButton>
+        </form>
+      ) : (
+        invite === "1" && (
+          <p className="mb-4 text-sm">
+            No pending invitation for this account. Check that you signed in with the invited email and
+            verified it.
+          </p>
+        )
+      )}
       {password === "updated" && <p role="status">Your password has been updated.</p>}
       {notice && Object.hasOwn(notices, notice) && (
         <p role="status" className="mb-5 rounded-xl bg-white p-4">

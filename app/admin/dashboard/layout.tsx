@@ -1,5 +1,6 @@
 "use client";
 
+import InboxBell, {useUnreadCount} from "./notifications/Bell";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/admin/actions";
@@ -21,6 +22,7 @@ export default function AdminDashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const count=useUnreadCount();
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -40,6 +42,7 @@ export default function AdminDashboardLayout({
       {/* Mobile Top Bar */}
       <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b border-zinc-200 z-40 flex items-center justify-between px-4">
         <h2 className="text-lg font-bold tracking-tight text-zinc-900">LilyPique Admin</h2>
+        <div className="ml-auto"><InboxBell count={count}/></div>
         <button 
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           className="p-2 -mr-2 text-zinc-600 hover:bg-zinc-50 rounded-lg"
@@ -63,6 +66,7 @@ export default function AdminDashboardLayout({
       `}>
         <div className="flex h-16 md:h-20 items-center px-6 md:px-8 border-b border-zinc-100 justify-between">
           <h2 className="text-xl font-bold tracking-tight text-zinc-900">LilyPique Admin</h2>
+          <div className="hidden md:block"><InboxBell count={count}/></div>
           <button 
             onClick={() => setIsMobileMenuOpen(false)}
             className="md:hidden p-2 text-zinc-500 hover:bg-zinc-100 rounded-lg"

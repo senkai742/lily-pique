@@ -1,10 +1,12 @@
 "use server";
+import {disconnectDevice} from "@/lib/push-device";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 
 export async function signOut() {
   const db = await createClient();
-  await db.auth.signOut();
+  await disconnectDevice();
+  await db.auth.signOut({scope:"local"});
   redirect("/account");
 }
 
