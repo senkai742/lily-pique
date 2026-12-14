@@ -1,3 +1,8 @@
+export const VIP_BKASH = {
+  number: "01339511209",
+  action: "Send Money",
+} as const satisfies { number: string; action: "Send Money" | "Payment" };
+
 export const VIP_FEE = 1500;
 export const VIP_DISCOUNT_PERCENT = 15;
 export const vipBenefits = [

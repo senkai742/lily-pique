@@ -143,7 +143,11 @@ test('two units of the same product add one delivery surcharge to the payment to
   assert.equal(f.captured.order.grand_total, 2290);
 });
 
-const manualPayment = load('lib/vip-manual-payment.ts');
+const manualPayment = load('lib/vip-manual-payment.ts', { '@/config/vip': policy });
+test('VIP payment instructions work without deployment variables', () => {
+  assert.equal(manualPayment.membershipPaymentSettings(), policy.VIP_BKASH);
+  assert.ok(policy.VIP_BKASH.number);
+});
 test('manual payment IDs normalize case and reject invalid input', () => {
   assert.equal(manualPayment.normalizeTransactionId(' abc1234567 '), 'ABC1234567');
   for (const value of [null, 'short', '<script>bad</script>', 'ABC 1234567']) assert.equal(manualPayment.normalizeTransactionId(value), null);
@@ -153,7 +157,7 @@ function manualJoinFixture({ user = { id: 'user-1', email: 'member@example.com',
   const route = load('app/api/vip-membership/route.ts', {
     '@/lib/customer': { customerContext: async () => ({ user, membership }) },
     '@/config/vip': policy,
-    '@/lib/vip-manual-payment': { ...manualPayment, membershipPaymentSettings: () => configured ? { number: '01339511209', action: 'Send Money' } : null },
+    '@/lib/vip-manual-payment': configured ? manualPayment : { ...manualPayment, membershipPaymentSettings: () => null },
     '@/lib/order-database': { orderDatabase: () => ({ from: () => ({ insert: async value => { saved = value; return { error: duplicate ? { code: '23505' } : null }; } }) }) },
   });
   return { saved: () => saved, call: () => route.POST({ json: async () => ({ full_name: 'Member', phone: '01712345678', transaction_id: 'abc1234567', terms_accepted: true, fee: 1, status: 'active', ...changes }) }) };

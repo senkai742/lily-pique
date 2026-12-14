@@ -47,6 +47,6 @@ See [the VIP deployment guide](docs/vip-bloom-club.md) for database migration, s
 
 ## Manual VIP membership payments
 
-Run `supabase/migrations/20261212_manual_vip_activation.sql` once before deploying. Set `VIP_BKASH_NUMBER=01339511209` and `VIP_BKASH_ACTION=send_money` on the server. The join form remains unavailable if these settings are missing or invalid.
+Run `supabase/migrations/20261212_manual_vip_activation.sql` once before deploying. Edit `VIP_BKASH` in `config/vip.ts` to change the recipient or action, then redeploy. The join form remains unavailable if these settings are missing or invalid.
 
 Members submit the ৳1,500 payment transaction ID. Admin → VIP Bloom Club lists pending requests first. Check the actual bKash receipt and amount in your account, re-enter the submitted ID, and confirm payment to activate. User submissions alone never activate benefits. Submitted transaction IDs are unique; duplicate account/phone requests are rejected. Prior membership records remain intact. No gateway credentials or webhook setup are required.

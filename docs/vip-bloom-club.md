@@ -28,7 +28,7 @@ Do not roll back just the application after opening customer signups: the old ap
 
 Checkout accepts Cash on Delivery only. New orders are unpaid until collected. Run `20261212_cash_on_delivery.sql` once to update future order defaults. Historical order and membership payment records remain intact.
 
-RupantorPay has been removed. Provider callbacks remain disabled. New memberships use manual bKash payment: configure VIP_BKASH_NUMBER and VIP_BKASH_ACTION, and apply 20261212_manual_vip_activation.sql. Customers submit their transaction IDs; admins check actual receipt of the full fee, re-enter the matching ID, and activate from VIP Bloom Club. Pending legacy registrations without submitted IDs require support. Existing active members retain benefits.
+RupantorPay has been removed. Provider callbacks remain disabled. New memberships use manual bKash payment: configure `VIP_BKASH` in `config/vip.ts` and redeploy, and apply 20261212_manual_vip_activation.sql. Customers submit their transaction IDs; admins check actual receipt of the full fee, re-enter the matching ID, and activate from VIP Bloom Club. Pending legacy registrations without submitted IDs require support. Existing active members retain benefits.
 
 ## Member benefits
 
