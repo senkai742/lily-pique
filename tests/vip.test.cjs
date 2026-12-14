@@ -79,10 +79,10 @@ test('signed-in nonmember pays regular price and has account-linked order', asyn
   const f = checkoutFixture({ signedIn: true }); assert.equal((await f.call()).status, 201);
   assert.equal(f.captured.order.vip_discount, 0); assert.equal(f.captured.order.user_id, 'user-1');
 });
-test('guest cannot buy an early-access product by submitting its ID', async () => {
-  const f = checkoutFixture({ earlyAccess: true }); assert.equal((await f.call()).status, 400); assert.equal(f.captured.order, null);
+test('guest can buy an active product with a legacy VIP flag', async () => {
+  const f = checkoutFixture({ earlyAccess: true }); assert.equal((await f.call()).status, 201);
 });
-test('VIP can buy an early-access product', async () => {
+test('VIP can buy the same active product', async () => {
   const f = checkoutFixture({ earlyAccess: true, active: true }); assert.equal((await f.call()).status, 201);
 });
 for (const change of [{ policy_accepted: false }, { delivery_date: '2020-01-01' }, { delivery_zone: 'other' }, { note_card_message: 'Forged VIP card' }]) {
@@ -204,4 +204,14 @@ test('activation records reviewer and matches pending submitted transaction', as
 });
 test('mismatched or already-reviewed requests cannot report activation', async () => {
   const f = activationFixture({ matched: false }); await assert.rejects(f.call, /result=failed/);
+});
+
+test('pending VIPs first, FIFO within groups, completed orders leave the queue', () => {
+  const orders = [false, true, false, true, true].map((vip_member, i) => ({
+    vip_member, created_at: `2026-12-0${i+1}`, status: i === 4 ? 'delivered' : 'pending', i
+  }));
+  const queue = () => [...orders].reverse().sort(policy.compareOrderQueue).map(o => o.i);
+  assert.deepEqual(queue(), [1,3,0,2,4]);
+  orders[1].status = 'processing';
+  assert.deepEqual(queue(), [3,0,2,4,1]);
 });

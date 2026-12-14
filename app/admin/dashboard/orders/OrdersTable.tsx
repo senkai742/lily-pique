@@ -1,4 +1,5 @@
 "use client";
+import { compareOrderQueue } from "@/config/vip";
 
 import React from "react";
 
@@ -123,7 +124,7 @@ export default function OrdersTable({ orders: initialOrders }: { orders: Order[]
               </td>
             </tr>
           ) : (
-            orders.map((order) => {
+            [...orders].sort(compareOrderQueue).map((order) => {
               const isOpen = expanded === order.id;
               const statusKey = order.status?.toLowerCase() ?? "pending";
               const itemCount = order.order_items?.reduce((s, i) => s + i.quantity, 0) ?? 0;

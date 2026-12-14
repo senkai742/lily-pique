@@ -32,7 +32,7 @@ export default async function AdminOrders() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-zinc-900">Orders</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {rows.length} order{rows.length !== 1 ? "s" : ""} total · click a row to see items
+            {rows.length} order{rows.length !== 1 ? "s" : ""} total · Pending VIP orders first · Oldest first within each pending group
           </p>
         </div>
         <div className="flex gap-3">

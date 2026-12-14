@@ -2,7 +2,7 @@
 
 ## Database and admin access
 
-Apply migrations in filename order, including `20261117_add_nagad_payments.sql` and `20261117_vip_bloom_club.sql`, before deploying the new app. The VIP migration adds membership records, customer-linked orders, fulfillment fields, early access and customer-safe row-level security.
+Apply migrations in filename order, including `20261117_add_nagad_payments.sql` and `20261117_vip_bloom_club.sql`, before deploying the new app. The VIP migration adds membership records, customer-linked orders, fulfillment fields, order priority and customer-safe row-level security.
 
 **Before enabling customer registration**, run this in the Supabase SQL Editor for each existing staff account, using its actual email:
 
@@ -36,7 +36,7 @@ RupantorPay has been removed. Provider callbacks remain disabled. New membership
 - Full delivery charges: ৳190 inside Dhaka / ৳350 outside Dhaka. Inside Dhaka delivery is free on product subtotals over ৳2,500 after discounts.
 - VIP orders have a priority badge in admin, a complimentary note-card message and an optional preferred delivery time. Times require manual confirmation and are subject to availability; this release does not reserve slot capacity.
 - Delivery date must be at least four Bangladesh calendar days ahead, enforced on client and server for every order.
-- Mark products as VIP early access in Admin → VIP Members. Use draft status while preparing a launch; activate after marking it. Turn early access off for public release. Database policies protect lists, direct detail URLs and variants; checkout also rejects early-access purchases by nonmembers. Product image URLs in the existing public image bucket are not private media.
+- Apply `20261214_vip_order_priority.sql` to make all active products available to everyone. Pending VIP orders appear before standard pending orders, oldest first within each group.
 - Customers see membership status and recent account-linked orders in My Account. Guest orders remain supported and are not retroactively claimed by phone/email matching.
 - Orders are payable in full on delivery.
 

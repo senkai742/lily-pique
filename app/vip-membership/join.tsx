@@ -2,6 +2,8 @@
 import LoadingButton from "@/app/components/LoadingButton";
 import { useState } from "react";
 import Link from "next/link";
+import { Clock3, MessageCircle } from "lucide-react";
+import { siteConfig } from "@/config/site";
 import { VIP_FEE } from "@/config/vip";
 
 export default function JoinMembership({ pending, payment }: {
@@ -24,7 +26,36 @@ export default function JoinMembership({ pending, payment }: {
     } catch (error) { setError(error instanceof Error ? error.message : "Unable to submit. Please try again."); }
     finally { setBusy(false); }
   }
-  if (submitted) return <div role="status" className="space-y-4"><h2 className="font-serif text-2xl">Membership request pending</h2><p className="text-sm leading-7">An admin will check your payment and activate your lifetime membership. Please do not pay again.</p><Link href="/contact" className="text-primary underline">Contact us for help</Link></div>;
+  if (submitted) {
+    const message = encodeURIComponent("Hi LilyPique! Could you check the status of my VIP Bloom Club request?");
+    return (
+      <div className="-m-6 rounded-2xl bg-[#fff8eb] p-6 text-center ring-1 ring-amber-300/70 sm:-m-8 sm:p-8">
+        <div role="status">
+          <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-amber-100 text-amber-800">
+            <Clock3 size={24} aria-hidden="true" />
+          </div>
+          <h2 className="font-serif text-2xl text-amber-950">Membership request pending</h2>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-amber-950/80">
+            We’ll activate your lifetime membership once we verify your bKash payment.
+          </p>
+        </div>
+        <div className="mt-5 flex flex-col items-center justify-center gap-4 sm:flex-row">
+          <a
+            href={`https://wa.me/${siteConfig.socials.whatsapp}?text=${message}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#087552] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#065c41] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-800"
+          >
+            <MessageCircle size={18} aria-hidden="true" />
+            Chat on WhatsApp
+          </a>
+          <Link href="/contact" className="text-sm font-medium text-amber-900 underline underline-offset-4">
+            Other contact options
+          </Link>
+        </div>
+      </div>
+    );
+  }
   if (!payment) return <p className="text-sm leading-7">Membership payment instructions are currently unavailable. <Link href="/contact" className="text-primary underline">Contact us</Link>.</p>;
   if (!open) return <button onClick={() => setOpen(true)} className="w-full rounded-full bg-primary px-5 py-3.5 font-semibold text-white">Join VIP Bloom Club — ৳{VIP_FEE.toLocaleString("en-BD")}</button>;
   return <div className="overflow-hidden rounded-2xl border border-pink-200">

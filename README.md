@@ -43,7 +43,7 @@ Run `supabase/migrations/20261212_cash_on_delivery.sql` once in Supabase SQL Edi
 
 ## VIP Bloom Club
 
-See [the VIP deployment guide](docs/vip-bloom-club.md) for database migration, staff account access, email sign-in settings, membership payments, fulfillment and early-access controls. Complete those steps before enabling customer registration.
+See [the VIP deployment guide](docs/vip-bloom-club.md) for database migration, staff account access, email sign-in settings, membership payments, fulfillment and order priority. Complete those steps before enabling customer registration.
 
 ## Manual VIP membership payments
 

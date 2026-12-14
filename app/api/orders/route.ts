@@ -51,11 +51,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Invalid cart item." }, { status: 400 });
       }
       const [{ data: product, error: productError }, { data: variant, error: variantError }] = await Promise.all([
-        supabase.from("products").select("id, name, vip_early_access").eq("id", productId).eq("status", "active").single(),
+        supabase.from("products").select("id, name").eq("id", productId).eq("status", "active").single(),
         supabase.from("product_variants").select("price, color, hex_code, images")
           .eq("product_id", productId).eq("color", item.color).single(),
       ]);
-      if (productError || variantError || !product || !variant || (product.vip_early_access && !isVip) || !Number.isFinite(Number(variant.price)) || Number(variant.price) <= 0) {
+      if (productError || variantError || !product || !variant || !Number.isFinite(Number(variant.price)) || Number(variant.price) <= 0) {
         return NextResponse.json({ error: "A product is no longer available. Please refresh your cart." }, { status: 400 });
       }
       pricedItems.push({ id: product.id, name: product.name, color: variant.color,

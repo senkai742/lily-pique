@@ -2,9 +2,9 @@ export const VIP_FEE = 1500;
 export const VIP_DISCOUNT_PERCENT = 15;
 export const vipBenefits = [
   { title: "15% off every product", text: "Your lifetime discount applies automatically when you sign in. Delivery charges and membership fees are excluded." },
-  { title: "Priority order handling", text: "VIP orders are flagged for priority booking requests, subject to available delivery slots. Preferred times are requests, not guarantees." },
+  { title: "Priority order queue", text: "Your orders go ahead of standard orders waiting for processing, whichever products you choose." },
   { title: "Complimentary custom note cards", text: "Add your personal message at checkout and we’ll include a note card with your order." },
-  { title: "Members-only early access", text: "Shop products marked for VIP early access before they open to everyone. Availability varies by collection." },
+  { title: "Preferred delivery time", text: "Request a delivery time at checkout. We’ll confirm it based on available slots." },
 ];
 
 export function vipDiscount(subtotal: number, active: boolean) {
@@ -29,4 +29,15 @@ export function validDeliveryDate(value: unknown, now = new Date()) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value && value >= earliestDeliveryDate(now);
+}
+
+type QueueOrder = { status: string; vip_member: boolean; created_at: string };
+
+export function compareOrderQueue(a: QueueOrder, b: QueueOrder) {
+  const pendingA = a.status.toLowerCase() === "pending";
+  const pendingB = b.status.toLowerCase() === "pending";
+  if (pendingA !== pendingB) return pendingA ? -1 : 1;
+  const age = Date.parse(a.created_at) - Date.parse(b.created_at);
+  if (!pendingA) return -age;
+  return Number(b.vip_member) - Number(a.vip_member) || age;
 }

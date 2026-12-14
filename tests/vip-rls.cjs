@@ -23,7 +23,7 @@ const assert = require('node:assert/strict');
  CREATE POLICY public_products ON public.products FOR SELECT USING (status = 'active');
  CREATE POLICY public_variants ON public.product_variants FOR SELECT USING (true);
  `);
- for (const file of ['20261009_create_orders.sql','20261110_add_order_payments.sql','20261117_add_nagad_payments.sql','20261117_vip_bloom_club.sql']) {
+ for (const file of ['20261009_create_orders.sql','20261110_add_order_payments.sql','20261117_add_nagad_payments.sql','20261117_vip_bloom_club.sql','20261214_vip_order_priority.sql']) {
    await db.exec(fs.readFileSync(`${process.cwd()}/supabase/migrations/${file}`, 'utf8'));
  }
  console.log('All order/payment/VIP migrations executed successfully');
@@ -39,11 +39,11 @@ const assert = require('node:assert/strict');
  `);
  async function as(role, user) { await db.exec(`RESET ROLE; SET ROLE ${role}; SELECT set_config('request.jwt.claim.sub', '${user || ''}', false);`); }
  async function count(table) { return (await db.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n; }
- await as('anon'); assert.equal(await count('public.products'), 1); assert.equal(await count('public.product_variants'), 1); assert.equal(await count('public.vip_memberships'), 0);
- console.log('Anonymous users cannot read VIP products, variants or memberships');
+ await as('anon'); assert.equal(await count('public.products'),2); assert.equal(await count('public.product_variants'),2); assert.equal(await count('public.vip_memberships'), 0);
+ console.log('Guests see all active products and variants but no memberships');
  await as('authenticated','22222222-2222-2222-2222-222222222222');
  assert.equal((await db.query('SELECT public.is_admin() AS v')).rows[0].v,false);
- assert.equal(await count('public.products'),1); assert.equal(await count('public.orders'),1); assert.equal(await count('public.vip_memberships'),1);
+ assert.equal(await count('public.products'),2); assert.equal(await count('public.orders'),1); assert.equal(await count('public.vip_memberships'),1);
  for (const sql of ["INSERT INTO public.products(id,name,status) VALUES (gen_random_uuid(),'Hack','active')", "INSERT INTO public.admin_users VALUES ('22222222-2222-2222-2222-222222222222')", "INSERT INTO storage.objects(bucket_id) VALUES ('product-images')"]) {
    await assert.rejects(() => db.exec(sql));
  }
@@ -53,8 +53,8 @@ const assert = require('node:assert/strict');
  console.log('Pending member has only own data and cannot modify products/orders/membership, upload files or promote itself');
  await db.exec("RESET ROLE; UPDATE public.vip_memberships SET status='active',activated_at=now(),payment_transaction_id='verified-test';");
  await as('authenticated','22222222-2222-2222-2222-222222222222'); assert.equal(await count('public.products'),2); assert.equal(await count('public.product_variants'),2);
- await as('authenticated','33333333-3333-3333-3333-333333333333'); assert.equal(await count('public.products'),1); assert.equal(await count('public.vip_memberships'),0); assert.equal(await count('public.orders'),1);
- console.log('Active VIP gains early access; another customer cannot read their membership or orders');
+ await as('authenticated','33333333-3333-3333-3333-333333333333'); assert.equal(await count('public.products'),2); assert.equal(await count('public.vip_memberships'),0); assert.equal(await count('public.orders'),1);
+ console.log('Active VIP sees the same products; another customer cannot read their membership or orders');
  await as('authenticated','11111111-1111-1111-1111-111111111111'); assert.equal((await db.query('SELECT public.is_admin() AS v')).rows[0].v,true); assert.equal(await count('public.orders'),2);
  assert.equal((await db.query("UPDATE public.products SET name='Staff update' WHERE id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' RETURNING id")).rows.length,1);
  console.log('Explicit admin retains data access and product management');

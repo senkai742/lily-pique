@@ -185,7 +185,6 @@ export default function ProductDetailClient({ product }: { product: Product }) {
           </div>
           
           <div className="mt-auto pt-4 flex flex-col gap-3">
-            {product.vipEarlyAccess && <p className="text-sm font-semibold text-primary">VIP early access</p>}
             <div className="rounded-xl border border-primary/15 bg-primary/5 p-4 text-xs leading-relaxed text-text/70">
               <p>Order at least 4 days before your delivery or event date. Advance payment required. Fresh flowers and custom handmade items cannot be returned.</p>
               <Link href="/delivery-returns" className="mt-2 inline-block font-medium text-primary underline">Delivery charges &amp; order policies</Link>
