@@ -1,62 +1,43 @@
 "use client";
-
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/utils/supabase/client";
 
 export default function AccountSignIn() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const [signup, setSignup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    const db = createClient();
-    const { data: { subscription } } = db.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN") router.refresh();
-    });
-    return () => subscription.unsubscribe();
-  }, [router]);
-
+  const [message, setMessage] = useState("");
   async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
+    event.preventDefault(); if (busy) return;
+    const data = new FormData(event.currentTarget);
+    const email = String(data.get("email")).trim();
+    const password = String(data.get("password"));
+    setError(""); setMessage("");
+    if (signup && password !== data.get("confirm_password")) { setError("Passwords do not match."); return; }
     setBusy(true);
-    setError("");
     try {
       const db = createClient();
-      const { error } = await db.auth.signInWithOtp({
-        email: email.trim(),
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
-      });
-      if (error) throw error;
-      setSent(true);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Unable to send your sign-in link. Please try again.");
-    } finally {
-      setBusy(false);
-    }
+      const result = signup
+        ? await db.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/auth/callback` } })
+        : await db.auth.signInWithPassword({ email, password });
+      if (result.error) throw result.error;
+      if (signup && !result.data.session) setMessage("Check your inbox to confirm your email, then sign in with your password.");
+      else { router.replace("/account"); router.refresh(); }
+    } catch { setError(signup ? "Unable to create your account. Check your details or try signing in. You can reset your password if you already have an account." : "Unable to sign in. Check your email and password, and confirm your email if you recently registered."); }
+    finally { setBusy(false); }
   }
-
-  return (
-    <form onSubmit={submit} className="space-y-5 rounded-2xl border border-primary/20 bg-white p-6">
-      <div>
-        <label htmlFor="account-email" className="mb-2 block text-sm font-medium">Email address</label>
-        <input id="account-email" type="email" autoComplete="email" required value={email} readOnly={sent} onChange={e => setEmail(e.target.value)} className="w-full rounded-xl border border-primary/20 p-3" />
-      </div>
-      {sent ? (
-        <div role="status" className="rounded-xl bg-primary/5 p-4 text-sm leading-7 text-text/70">
-          <p className="font-semibold text-text">Check your inbox</p>
-          <p>We sent a sign-in link to <span className="break-all font-medium">{email.trim()}</span>. Open the link in this browser to finish signing in.</p>
-          <p className="mt-2">If this is your first visit, the email may say “Confirm your signup”. That link also signs you in. No code or password is needed.</p>
-        </div>
-      ) : <p className="text-sm leading-6 text-text/60">We’ll email you a secure sign-in link. No password needed.</p>}
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <button disabled={busy} className="w-full rounded-full bg-primary px-6 py-3 font-semibold text-white disabled:opacity-50">
-        {busy ? "Sending link…" : sent ? "Send another sign-in link" : "Email me a sign-in link"}
-      </button>
-      {sent && <button type="button" disabled={busy} onClick={() => { setSent(false); setError(""); }} className="text-sm text-primary underline">Use a different email</button>}
-    </form>
-  );
+  return <form onSubmit={submit} className="space-y-5 rounded-2xl border border-primary/20 bg-white p-6">
+    <h2 className="font-serif text-2xl">{signup ? "Create your account" : "Welcome back"}</h2>
+    <div><label htmlFor="account-email" className="mb-2 block text-sm font-medium">Email address</label><input id="account-email" name="email" type="email" autoComplete="email" required className="w-full rounded-xl border border-primary/20 p-3" /></div>
+    <div><label htmlFor="account-password" className="mb-2 block text-sm font-medium">Password</label><input key={String(signup)} id="account-password" name="password" type="password" autoComplete={signup ? "new-password" : "current-password"} minLength={signup ? 8 : undefined} maxLength={128} required className="w-full rounded-xl border border-primary/20 p-3" />{signup && <p className="mt-2 text-xs text-text/60">Use at least 8 characters.</p>}</div>
+    {signup && <div><label htmlFor="confirm-password" className="mb-2 block text-sm font-medium">Confirm password</label><input id="confirm-password" name="confirm_password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required className="w-full rounded-xl border border-primary/20 p-3" /></div>}
+    {!signup && <Link href="/account/forgot-password" className="block text-sm text-primary underline">Forgot password?</Link>}
+    {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+    {message && <p role="status" className="text-sm leading-7 text-text/70">{message}</p>}
+    <button disabled={busy} className="w-full rounded-full bg-primary px-6 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Please wait…" : signup ? "Create account" : "Sign in"}</button>
+    <button type="button" disabled={busy} onClick={() => { setSignup(!signup); setError(""); setMessage(""); }} className="text-sm text-primary underline">{signup ? "Already have an account? Sign in" : "New to LilyPique? Create an account"}</button>
+  </form>;
 }

@@ -37,10 +37,16 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Cash on Delivery
 
-Checkout accepts Cash on Delivery only. New orders are saved as `payment_method=cod` and `payment_status=unpaid`; no external payment session is created. Online payment endpoints return HTTP 410. New VIP membership purchases are paused; existing memberships retain their benefits.
+Checkout accepts Cash on Delivery only. New orders are saved as `payment_method=cod` and `payment_status=unpaid`; no external payment session is created. Online payment endpoints return HTTP 410. VIP membership is paid separately by manual bKash Send Money; customers submit a transaction ID and admins confirm receipt before activation.
 
 Run `supabase/migrations/20261212_cash_on_delivery.sql` once in Supabase SQL Editor to set database defaults for future orders. Historical payment records remain unchanged. RupantorPay credentials are no longer needed and can be removed from your hosting environment.
 
 ## VIP Bloom Club
 
 See [the VIP deployment guide](docs/vip-bloom-club.md) for database migration, staff account access, email sign-in settings, membership payments, fulfillment and early-access controls. Complete those steps before enabling customer registration.
+
+## Manual VIP membership payments
+
+Run `supabase/migrations/20261212_manual_vip_activation.sql` once before deploying. Set `VIP_BKASH_NUMBER=01339511209` and `VIP_BKASH_ACTION=send_money` on the server. The join form remains unavailable if these settings are missing or invalid.
+
+Members submit the ৳1,500 payment transaction ID. Admin → VIP Bloom Club lists pending requests first. Check the actual bKash receipt and amount in your account, re-enter the submitted ID, and confirm payment to activate. User submissions alone never activate benefits. Submitted transaction IDs are unique; duplicate account/phone requests are rejected. Prior membership records remain intact. No gateway credentials or webhook setup are required.

@@ -5,16 +5,17 @@ import { signOut } from "./actions";
 
 export const metadata = { title: "My Account | LilyPique" };
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ signin?: string }> }) {
-  const { signin } = await searchParams;
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ signin?: string; password?: string }> }) {
+  const { signin, password } = await searchParams;
   const { db, user, membership } = await customerContext();
-  if (!user) return <main className="mx-auto max-w-lg px-6 py-20"><h1 className="mb-3 font-serif text-4xl">Your LilyPique account</h1><p className="mb-8 text-sm text-text/60">Sign in or create an account to join VIP Bloom Club and view your orders.</p><AccountSignIn />{signin === "expired" && <p role="alert" className="mt-4 text-sm text-red-600">This sign-in link is invalid or expired. Request a new email and open it in the same browser.</p>}</main>;
+  if (!user) return <main className="mx-auto max-w-lg px-6 py-20"><h1 className="mb-3 font-serif text-4xl">Your LilyPique account</h1><p className="mb-8 text-sm text-text/60">Sign in or create an account to join VIP Bloom Club and view your orders.</p><AccountSignIn />{signin === "expired" && <p role="alert" className="mt-4 text-sm text-red-600">This email confirmation link is invalid or expired. Try signing in or request a password reset.</p>}</main>;
   const { data: orders, error } = await db.from("orders")
     .select("id, created_at, grand_total, status, payment_status, vip_discount")
     .eq("user_id", user.id).order("created_at", { ascending: false }).limit(50);
   return (
     <main className="mx-auto max-w-3xl px-6 py-16">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4"><h1 className="font-serif text-4xl">My account</h1><form action={signOut}><button className="text-sm text-primary underline">Sign out</button></form></div>
+      {password === "updated" && <p role="status" className="mb-5 rounded-xl bg-primary/5 p-4 text-sm">Your password has been updated.</p>}
       <p className="mb-6 break-all text-sm text-text/60">{user.email}</p>
       <section className="rounded-2xl border border-primary/20 bg-white p-6">
         <h2 className="font-serif text-2xl">{membership?.status === "active" ? "VIP Bloom Club · Lifetime member" : "VIP Bloom Club"}</h2>

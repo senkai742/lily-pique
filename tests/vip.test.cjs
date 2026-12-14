@@ -91,8 +91,8 @@ for (const change of [{ policy_accepted: false }, { delivery_date: '2020-01-01' 
   });
 }
 
-test('online membership and payment endpoints are disabled', async () => {
-  for (const path of ['app/api/vip-membership/route.ts', 'app/api/payments/vip/route.ts', 'app/api/payments/rupantorpay/route.ts']) {
+test('automatic gateway payment endpoints remain disabled', async () => {
+  for (const path of ['app/api/payments/vip/route.ts', 'app/api/payments/rupantorpay/route.ts']) {
     assert.equal((await load(path).POST()).status, 410);
   }
 });
@@ -141,4 +141,67 @@ test('two units of the same product add one delivery surcharge to the payment to
   assert.equal((await f.call()).status, 201);
   assert.equal(f.captured.order.shipping, 290);
   assert.equal(f.captured.order.grand_total, 2290);
+});
+
+const manualPayment = load('lib/vip-manual-payment.ts');
+test('manual payment IDs normalize case and reject invalid input', () => {
+  assert.equal(manualPayment.normalizeTransactionId(' abc1234567 '), 'ABC1234567');
+  for (const value of [null, 'short', '<script>bad</script>', 'ABC 1234567']) assert.equal(manualPayment.normalizeTransactionId(value), null);
+});
+function manualJoinFixture({ user = { id: 'user-1', email: 'member@example.com', email_confirmed_at: 'today' }, membership = null, configured = true, duplicate = false, changes = {} } = {}) {
+  let saved = null;
+  const route = load('app/api/vip-membership/route.ts', {
+    '@/lib/customer': { customerContext: async () => ({ user, membership }) },
+    '@/config/vip': policy,
+    '@/lib/vip-manual-payment': { ...manualPayment, membershipPaymentSettings: () => configured ? { number: '01339511209', action: 'Send Money' } : null },
+    '@/lib/order-database': { orderDatabase: () => ({ from: () => ({ insert: async value => { saved = value; return { error: duplicate ? { code: '23505' } : null }; } }) }) },
+  });
+  return { saved: () => saved, call: () => route.POST({ json: async () => ({ full_name: 'Member', phone: '01712345678', transaction_id: 'abc1234567', terms_accepted: true, fee: 1, status: 'active', ...changes }) }) };
+}
+test('manual request always saves pending with server-controlled fee and identity', async () => {
+  const f = manualJoinFixture(); assert.equal((await f.call()).status, 201);
+  assert.equal(f.saved().fee, 1500); assert.equal(f.saved().status, 'pending');
+  assert.equal(f.saved().user_id, 'user-1'); assert.equal(f.saved().payment_method, 'bkash');
+  assert.equal(f.saved().submitted_transaction_id, 'ABC1234567'); assert.equal(f.saved().payment_transaction_id, undefined);
+});
+for (const [name, options, status] of [
+  ['unauthenticated', { user: null }, 401], ['existing membership', { membership: { status: 'active' } }, 409],
+  ['pending membership', { membership: { status: 'pending' } }, 409], ['missing configuration', { configured: false }, 503],
+  ['missing terms', { changes: { terms_accepted: false } }, 400], ['invalid ID', { changes: { transaction_id: 'bad' } }, 400],
+]) test(`manual request rejects ${name}`, async () => {
+  const f = manualJoinFixture(options); assert.equal((await f.call()).status, status); assert.equal(f.saved(), null);
+});
+test('duplicate transaction returns a conflict', async () => {
+  const f = manualJoinFixture({ duplicate: true }); assert.equal((await f.call()).status, 409);
+});
+function activationFixture({ admin = true, checked = true, matched = true } = {}) {
+  let written = null; const filters = [];
+  const form = new FormData(); form.set('membership_id', 'member-1'); form.set('transaction_id', 'abc1234567');
+  if (checked) form.set('payment_checked', 'on');
+  const actions = load('app/admin/dashboard/members/actions.ts', {
+    '@/utils/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'admin-1' } } }) }, rpc: async () => ({ data: admin }) }) },
+    '@/lib/order-database': { orderDatabase: () => ({ from: () => ({
+      update(value) { written = value; return this; }, eq(key, value) { filters.push([key, value]); return this; }, select() { return this; },
+      maybeSingle: async () => ({ data: matched ? { id: 'member-1' } : null, error: null }),
+    }) }) },
+    '@/lib/vip-manual-payment': manualPayment,
+    'next/cache': { revalidatePath: () => {} }, 'next/navigation': { redirect: url => { throw new Error(url); } },
+  });
+  return { call: () => actions.activateMembership(form), written: () => written, filters };
+}
+test('only an admin may activate manual membership', async () => {
+  const f = activationFixture({ admin: false }); await assert.rejects(f.call, /Admin access required/); assert.equal(f.written(), null);
+});
+test('activation requires explicit payment confirmation', async () => {
+  const f = activationFixture({ checked: false }); await assert.rejects(f.call, /result=invalid/); assert.equal(f.written(), null);
+});
+test('activation records reviewer and matches pending submitted transaction', async () => {
+  const f = activationFixture(); await assert.rejects(f.call, /result=activated/);
+  assert.equal(f.written().status, 'active'); assert.equal(f.written().reviewed_by, 'admin-1');
+  assert.equal(f.written().payment_transaction_id, 'ABC1234567');
+  assert.ok(f.filters.some(([key, value]) => key === 'submitted_transaction_id' && value === 'ABC1234567'));
+  assert.ok(f.filters.some(([key, value]) => key === 'status' && value === 'pending'));
+});
+test('mismatched or already-reviewed requests cannot report activation', async () => {
+  const f = activationFixture({ matched: false }); await assert.rejects(f.call, /result=failed/);
 });

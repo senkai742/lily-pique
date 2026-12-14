@@ -21,15 +21,14 @@ Do not roll back just the application after opening customer signups: the old ap
 - Enable email authentication and new-user registration; configure production SMTP and appropriate auth rate limits.
 - Set the Supabase Site URL to the public HTTPS website address.
 - Add `https://YOUR_DOMAIN/auth/callback` to allowed redirect URLs (and localhost for development).
-- Customer sign-in is link-only. Keep a clickable `{{ .ConfirmationURL }}` link in both the **Confirm signup** and **Magic Link** email templates. The default templates work through `/auth/callback` in the same browser. Do not replace the links with OTP-only code templates; the website does not ask for a code. Email verification is required before buying membership.
-- Custom links may target `/auth/callback?token_hash={{ .TokenHash }}&type=email`; the callback accepts email, signup and magic-link token hashes as well as the default PKCE code exchange. Callback failures return to the account form with a request to send a new link.
+- Customer sign-in uses email and password. Follow `docs/customer-auth.md` to configure confirmation/reset templates, SMTP and password security. Existing email-link users can set a password through Forgot password without losing their membership.
 - The registered Bangladesh phone number is normalized and uniquely bound to the membership. It is a contact number, **not SMS-verified**. Account access is verified through email; no SMS provider is configured.
 
 ## Payments
 
 Checkout accepts Cash on Delivery only. New orders are unpaid until collected. Run `20261212_cash_on_delivery.sql` once to update future order defaults. Historical order and membership payment records remain intact.
 
-RupantorPay has been removed. New membership purchases and provider callbacks are disabled. Existing active memberships retain their benefits. Pending membership customers should contact support to resolve historical payments; the app no longer verifies provider transactions.
+RupantorPay has been removed. Provider callbacks remain disabled. New memberships use manual bKash payment: configure VIP_BKASH_NUMBER and VIP_BKASH_ACTION, and apply 20261212_manual_vip_activation.sql. Customers submit their transaction IDs; admins check actual receipt of the full fee, re-enter the matching ID, and activate from VIP Bloom Club. Pending legacy registrations without submitted IDs require support. Existing active members retain benefits.
 
 ## Member benefits
 
