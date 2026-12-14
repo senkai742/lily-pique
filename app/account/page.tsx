@@ -1,3 +1,4 @@
+import LoadingButton from "@/app/components/LoadingButton";
 import Link from "next/link";
 import { customerContext } from "@/lib/customer";
 import AccountSignIn from "./sign-in";
@@ -14,7 +15,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     .eq("user_id", user.id).order("created_at", { ascending: false }).limit(50);
   return (
     <main className="mx-auto max-w-3xl px-6 py-16">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4"><h1 className="font-serif text-4xl">My account</h1><form action={signOut}><button className="text-sm text-primary underline">Sign out</button></form></div>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4"><h1 className="font-serif text-4xl">My account</h1><form action={signOut}><LoadingButton loadingText="Signing out…" className="text-sm text-primary underline">Sign out</LoadingButton></form></div>
       {password === "updated" && <p role="status" className="mb-5 rounded-xl bg-primary/5 p-4 text-sm">Your password has been updated.</p>}
       <p className="mb-6 break-all text-sm text-text/60">{user.email}</p>
       <section className="rounded-2xl border border-primary/20 bg-white p-6">

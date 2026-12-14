@@ -1,4 +1,5 @@
 "use client";
+import LoadingButton from "@/app/components/LoadingButton";
 import { useState } from "react";
 import Link from "next/link";
 import { VIP_FEE } from "@/config/vip";
@@ -38,7 +39,7 @@ export default function JoinMembership({ pending, payment }: {
         <div><label htmlFor="vip-transaction" className="mb-1 block text-sm">bKash transaction ID</label><input id="vip-transaction" name="transaction_id" required minLength={8} maxLength={30} pattern="[A-Za-z0-9]{8,30}" autoCapitalize="characters" className="w-full rounded-xl border p-3 uppercase" /></div>
         <label className="flex items-start gap-3 text-xs leading-6"><input name="terms_accepted" type="checkbox" required className="mt-1" /><span>I accept the member terms, including the non-refundable ৳{VIP_FEE.toLocaleString("en-BD")} fee and personal lifetime membership.</span></label>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        <button disabled={busy} className="w-full rounded-full bg-[#e2136e] px-5 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Submitting…" : "Submit payment for review"}</button>
+        <LoadingButton loading={busy} loadingText={"Submitting payment…"} disabled={busy} className="w-full rounded-full bg-[#e2136e] px-5 py-3 font-semibold text-white disabled:opacity-50">Submit payment for review</LoadingButton>
       </form>
     </div>
   </div>;

@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingButton from "@/app/components/LoadingButton";
 import { useCart } from "@/app/context/CartContext";
 import Image from "next/image";
 import Link from "next/link";
@@ -357,13 +358,10 @@ export default function CheckoutPage() {
               </div>
               {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
 
-              <button
-                type="submit"
+              <LoadingButton loading={loading} loadingText={"Placing order…"} type="submit"
                 disabled={loading || !account || !!accountError}
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-primary py-3.5 text-sm font-bold uppercase tracking-widest text-white shadow-md transition-all hover:bg-text hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-70 active:scale-95"
-              >
-                {loading ? "Please wait..." : "Place Order"}
-              </button>
+              >Place Order</LoadingButton>
 
               <p className="mt-3 text-center text-xs text-text/40">
                 By placing an order you agree to our terms &amp; conditions.

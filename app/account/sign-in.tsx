@@ -1,17 +1,19 @@
 "use client";
-import { useState } from "react";
+import LoadingButton from "@/app/components/LoadingButton";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/client";
 
 export default function AccountSignIn() {
   const router = useRouter();
+  const [navigating, startTransition] = useTransition();
   const [signup, setSignup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (busy) return;
+    event.preventDefault(); if (busy || navigating) return;
     const data = new FormData(event.currentTarget);
     const email = String(data.get("email")).trim();
     const password = String(data.get("password"));
@@ -25,7 +27,7 @@ export default function AccountSignIn() {
         : await db.auth.signInWithPassword({ email, password });
       if (result.error) throw result.error;
       if (signup && !result.data.session) setMessage("Check your inbox to confirm your email, then sign in with your password.");
-      else { router.replace("/account"); router.refresh(); }
+      else { startTransition(() => { router.replace("/account"); router.refresh(); }); }
     } catch { setError(signup ? "Unable to create your account. Check your details or try signing in. You can reset your password if you already have an account." : "Unable to sign in. Check your email and password, and confirm your email if you recently registered."); }
     finally { setBusy(false); }
   }
@@ -37,7 +39,7 @@ export default function AccountSignIn() {
     {!signup && <Link href="/account/forgot-password" className="block text-sm text-primary underline">Forgot password?</Link>}
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     {message && <p role="status" className="text-sm leading-7 text-text/70">{message}</p>}
-    <button disabled={busy} className="w-full rounded-full bg-primary px-6 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Please wait…" : signup ? "Create account" : "Sign in"}</button>
-    <button type="button" disabled={busy} onClick={() => { setSignup(!signup); setError(""); setMessage(""); }} className="text-sm text-primary underline">{signup ? "Already have an account? Sign in" : "New to LilyPique? Create an account"}</button>
+    <LoadingButton loading={busy || navigating} loadingText={signup ? "Creating account…" : "Signing in…"} disabled={busy || navigating} className="w-full rounded-full bg-primary px-6 py-3 font-semibold text-white disabled:opacity-50">{signup ? "Create account" : "Sign in"}</LoadingButton>
+    <button type="button" disabled={busy || navigating} onClick={() => { setSignup(!signup); setError(""); setMessage(""); }} className="text-sm text-primary underline">{signup ? "Already have an account? Sign in" : "New to LilyPique? Create an account"}</button>
   </form>;
 }

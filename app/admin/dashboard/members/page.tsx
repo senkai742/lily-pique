@@ -1,3 +1,4 @@
+import LoadingButton from "@/app/components/LoadingButton";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import { activateMembership, setEarlyAccess } from "./actions";
@@ -20,11 +21,11 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
         <input type="hidden" name="membership_id" value={member.id} />
         <label className="block text-sm">Confirm transaction ID<input name="transaction_id" required autoComplete="off" minLength={8} maxLength={30} className="mt-1 block w-full max-w-sm rounded-lg border p-2 font-mono uppercase" /></label>
         <label className="flex items-start gap-2 text-sm"><input name="payment_checked" type="checkbox" required className="mt-1" /><span>I checked my bKash account and confirmed this transaction received the full membership fee.</span></label>
-        <button className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white">Confirm payment &amp; activate membership</button>
+        <LoadingButton loadingText="Activating membership…" className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white">Confirm payment &amp; activate membership</LoadingButton>
       </form>}
       {member.status === "pending" && !member.submitted_transaction_id && <p className="mt-3 text-sm text-zinc-500">Contact this customer to resolve their previous registration.</p>}
       </section>)}</div>}
     <h2 className="mb-2 mt-10 text-2xl font-semibold">VIP early access</h2><p className="mb-5 text-sm text-zinc-500">Marked products are available only to active VIP members while their status is active. Turn early access off to open them to everyone. Create new launches as drafts first.</p>
-    {productError ? <p role="alert">Unable to load products.</p> : <div className="divide-y rounded-xl border bg-white">{products?.map(product => <form action={setEarlyAccess} key={product.id} className="flex flex-wrap items-center justify-between gap-4 p-4"><div><p className="font-medium">{product.name}</p><p className="text-xs text-zinc-500">{product.status} · {product.vip_early_access ? "VIP early access" : "Regular access"}</p></div><input type="hidden" name="product_id" value={product.id} /><input type="hidden" name="enabled" value={String(!product.vip_early_access)} /><button className="rounded-lg border px-3 py-2 text-sm">{product.vip_early_access ? "Open to everyone" : "Set VIP early access"}</button></form>)}</div>}
+    {productError ? <p role="alert">Unable to load products.</p> : <div className="divide-y rounded-xl border bg-white">{products?.map(product => <form action={setEarlyAccess} key={product.id} className="flex flex-wrap items-center justify-between gap-4 p-4"><div><p className="font-medium">{product.name}</p><p className="text-xs text-zinc-500">{product.status} · {product.vip_early_access ? "VIP early access" : "Regular access"}</p></div><input type="hidden" name="product_id" value={product.id} /><input type="hidden" name="enabled" value={String(!product.vip_early_access)} /><LoadingButton loadingText="Saving…" className="rounded-lg border px-3 py-2 text-sm">{product.vip_early_access ? "Open to everyone" : "Set VIP early access"}</LoadingButton></form>)}</div>}
   </div>;
 }

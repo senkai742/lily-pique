@@ -1,14 +1,16 @@
 "use client";
-import { useState } from "react";
+import LoadingButton from "@/app/components/LoadingButton";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 
 export default function ResetPasswordForm() {
   const router = useRouter();
+  const [navigating, startTransition] = useTransition();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (busy) return;
+    event.preventDefault(); if (busy || navigating) return;
     const data = new FormData(event.currentTarget);
     const password = String(data.get("password"));
     setError("");
@@ -17,7 +19,7 @@ export default function ResetPasswordForm() {
     try {
       const { error } = await createClient().auth.updateUser({ password });
       if (error) throw error;
-      router.replace("/account?password=updated"); router.refresh();
+      startTransition(() => { router.replace("/account?password=updated"); router.refresh(); });
     } catch { setError("Unable to update your password. Use a different password of at least 8 characters, or request a new reset link."); }
     finally { setBusy(false); }
   }
@@ -26,6 +28,6 @@ export default function ResetPasswordForm() {
     <div><label htmlFor="new-password" className="mb-2 block text-sm">New password</label><input id="new-password" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required className="w-full rounded-xl border p-3" /></div>
     <div><label htmlFor="repeat-password" className="mb-2 block text-sm">Confirm new password</label><input id="repeat-password" name="confirm_password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required className="w-full rounded-xl border p-3" /></div>
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-    <button disabled={busy} className="w-full rounded-full bg-primary px-5 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Save new password"}</button>
+    <LoadingButton loading={busy || navigating} loadingText={"Saving password…"} disabled={busy || navigating} className="w-full rounded-full bg-primary px-5 py-3 font-semibold text-white disabled:opacity-50">Save new password</LoadingButton>
   </form>;
 }

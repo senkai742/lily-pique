@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingButton from "@/app/components/LoadingButton";
 import { useActionState } from "react";
 import { login } from "@/app/admin/actions";
 import { Lock, Mail, ArrowRight } from "lucide-react";
@@ -53,16 +54,18 @@ export default function LoginForm() {
         </p>
       )}
 
-      <button
+      <LoadingButton
+        loading={isPending}
+        loadingText="Signing in…"
         type="submit"
         disabled={isPending}
         className="group mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 py-3.5 text-sm font-semibold text-white transition-all hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-70"
       >
-        {isPending ? "Signing in..." : "Sign In"}
+        Sign In
         {!isPending && (
           <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
         )}
-      </button>
+      </LoadingButton>
     </form>
   );
 }
