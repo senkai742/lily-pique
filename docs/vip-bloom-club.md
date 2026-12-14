@@ -12,7 +12,7 @@ SELECT id FROM auth.users WHERE lower(email) = lower('YOUR_ADMIN_EMAIL') AND ema
 ON CONFLICT DO NOTHING;
 ```
 
-Only these explicitly listed users can access admin pages, manage products or edit orders. Existing staff accounts keep their passwords. Use [Admin management](../README.md#admin-management) to invite, promote or remove staff after setup. This replaces the previous assumption that every authenticated user is staff.
+Only these explicitly listed users can access admin pages, manage products or edit orders. Existing staff accounts keep their passwords. Use [Admin management](../README.md#admin-management) to add or remove admins after setup. This replaces the previous assumption that every authenticated user is staff.
 
 Do not roll back just the application after opening customer signups: the old app assumes all authenticated users are admins. Keep the new database restrictions and admin checks in place.
 

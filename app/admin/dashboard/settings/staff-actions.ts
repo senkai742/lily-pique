@@ -1,12 +1,10 @@
 "use server";
-
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
-import { sendStaffInvitation } from "@/lib/transactional-email";
+import { orderDatabase } from "@/lib/order-database";
 
 const path = "/admin/dashboard/settings";
-const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 function finish(result: string): never {
   revalidatePath(path);
   redirect(path + "?staff=" + result + "#staff");
@@ -18,45 +16,46 @@ export async function manageStaff(form: FormData) {
     data: { user },
   } = await db.auth.getUser();
   if (!user || !(await db.rpc("is_store_owner")).data) finish("denied");
-  const operation = String(form.get("operation") ?? "");
+  const admin = orderDatabase();
+  const operation = form.get("operation");
+  if (operation === "remove") {
+    const id = form.get("id");
+    if (typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id) || id === user.id) finish("protected");
+    const { error } = await admin
+      .from("admin_users")
+      .delete()
+      .eq("user_id", id)
+      .eq("is_owner", false)
+      .select("user_id")
+      .single();
+    finish(error ? "error" : "removed");
+  }
+  if (operation !== "create") finish("invalid");
   const email = String(form.get("email") ?? "")
     .trim()
     .toLowerCase();
-  const id = String(form.get("id") ?? "");
-  if (!["invite", "promote", "remove", "cancel"].includes(operation)) finish("invalid");
-  if (["remove", "cancel"].includes(operation) && !uuid.test(id)) finish("invalid");
-  if (operation === "remove" && id === user.id) finish("protected");
-  if (operation === "invite" && !process.env.RESEND_API_KEY) finish("no_key");
-  const { data, error } = await db.rpc("manage_staff", {
-    operation,
-    target_email: email,
-    target_id: id || null,
-  });
-  if (error || typeof data !== "string") finish("error");
-  if (operation === "invite" && uuid.test(data)) {
-    const sent = await sendStaffInvitation(email, data);
-    if (!sent) {
-      const cancelled = await db.rpc("manage_staff", {
-        operation: "cancel",
-        target_id: data,
-        target_email: null,
-      });
-      finish(cancelled.error ? "check_invite" : "mail_failed");
-    }
-    finish("invited");
-  }
-  finish(data);
-}
+  const password = form.get("password");
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    email.length > 254 ||
+    typeof password !== "string" ||
+    password.length < 8 ||
+    password.length > 128
+  )
+    finish("invalid");
 
-export async function acceptStaffInvitation(form: FormData) {
-  const id = String(form.get("id") ?? "");
-  const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
-  if (!user) redirect("/account?invite=1");
-  if (!uuid.test(id) || !(await db.rpc("accept_admin_invite", { invite_id: id })).data)
-    redirect("/account?notice=invite_failed");
-  revalidatePath("/admin/dashboard", "layout");
-  redirect("/admin/dashboard");
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error || !data.user) {
+    if (error?.code === "email_exists" || error?.code === "user_already_exists") finish("taken");
+    finish(error?.code === "weak_password" ? "weak" : "error");
+  }
+
+  // Grant access only to the identity created by this request.
+  const id = data.user.id;
+  const { error: grantError } = await admin.from("admin_users").insert({ user_id: id, is_owner: false });
+  if (grantError) {
+    const { error: cleanupError } = await admin.auth.admin.deleteUser(id);
+    finish(cleanupError ? "incomplete" : "error");
+  }
+  finish("created");
 }

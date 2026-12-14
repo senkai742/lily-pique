@@ -69,7 +69,7 @@ Only enrolled admin devices receive push. The dashboard bell shows each admin’
 
 ### Admin management
 
-1. In **Supabase → SQL Editor**, run `supabase/migrations/20261217_admin_management.sql` once. The sole existing admin becomes owner automatically.
+1. In **Supabase → SQL Editor**, run `supabase/migrations/20261218_direct_admin_accounts.sql` once, even if you ran the previous admin migration. This disables old invitations and customer promotion. The sole existing admin becomes owner automatically.
 2. If you have multiple admins, replace the email below with the intended existing admin’s verified email and run this once. Check that it returns one row.
 
 ```sql
@@ -81,5 +81,5 @@ where a.user_id = u.id and u.email_confirmed_at is not null
 returning a.user_id;
 ```
 
-3. Deploy the updated site. Set `RESEND_API_KEY` in Vercel for invitation emails. Keep Supabase email confirmation enabled.
-4. As owner, open **Admin → Settings → Admin management**. Promote an existing verified user by email for immediate access, or invite someone to accept in My Account within seven days. Resending replaces the pending invitation. Removing admin access preserves the customer account. The owner cannot be removed in the dashboard.
+3. Deploy and go to **Admin → Settings → Admin management → Add admin**. Enter a new email address and password. Share the credentials privately. The new admin can sign in immediately at /admin.
+4. **Remove admin** revokes dashboard access and staff alerts while preserving the login account. The owner cannot be removed from Settings.

@@ -324,43 +324,47 @@ test('Resend delivery uses a single recipient and runs after the response',async
   assert.match(calls[0].body.subject,/active/);
 });
 
-function staffFixture({owner=true,send=true}={}){
+function staffFixture({owner=true,duplicate=false,failGrant=false}={}){
   const calls=[];
   const user={id:'11111111-1111-1111-1111-111111111111'};
-  const invitation='22222222-2222-2222-2222-222222222222';
-  const db={auth:{getUser:async()=>({data:{user}})},rpc:async(name,params)=>{
-    if(name==='is_store_owner')return {data:owner};
-    calls.push(params.operation);
-    return {data:invitation};
-  }};
+  const db={auth:{getUser:async()=>({data:{user}})},rpc:async name=>{assert.equal(name,'is_store_owner');return {data:owner}}};
+  const admin={
+    auth:{admin:{
+      createUser:async data=>{calls.push(data.email);assert.equal(data.email_confirm,true);return duplicate?{error:{code:'email_exists'}}:{data:{user:{id:'new-admin'}}}},
+      deleteUser:async id=>{calls.push('cleanup:'+id);return {error:null}}
+    }},
+    from:table=>({insert:async row=>{assert.equal(table,'admin_users');calls.push({...row});return {error:failGrant?{}:null}}})
+  };
   const actions=load('app/admin/dashboard/settings/staff-actions.ts',{
     'next/cache':{revalidatePath:()=>{}},
     'next/navigation':{redirect:url=>{throw Error(url)}},
     '@/utils/supabase/server':{createClient:async()=>db},
-    '@/lib/transactional-email':{sendStaffInvitation:async(email)=>{calls.push(email);return send}}
-  },{process:{env:{RESEND_API_KEY:'mock'}}});
+    '@/lib/order-database':{orderDatabase:()=>admin}
+  });
   const form=new FormData();
-  form.set('operation','invite');form.set('email','New@Example.com');
-  return {calls,run:()=>actions.manageStaff(form)};
+  form.set('operation','create');form.set('email','New@Example.com');form.set('password','Example-12345');form.set('id',user.id);
+  return {calls,form,run:()=>actions.manageStaff(form)};
 }
-test('non-owner cannot send staff invitations',async()=>{
-  const f=staffFixture({owner:false});
-  await assert.rejects(f.run,/staff=denied/);
+test('only an owner can add admins',async()=>{
+  const f=staffFixture({owner:false});await assert.rejects(f.run,/staff=denied/);assert.deepEqual(f.calls,[]);
+});
+test('a new admin receives access only on the newly created identity',async()=>{
+  const f=staffFixture();await assert.rejects(f.run,/staff=created/);
+  assert.deepEqual(f.calls,['new@example.com',{user_id:'new-admin',is_owner:false}]);
+});
+test('existing accounts cannot be promoted or overwritten',async()=>{
+  const f=staffFixture({duplicate:true});await assert.rejects(f.run,/staff=taken/);
+  assert.deepEqual(f.calls,['new@example.com']);
+});
+test('old invitation and promotion actions are rejected and owner cannot self-remove',async()=>{
+  const f=staffFixture();
+  for(const mode of ['invite','promote','remove']){
+    f.form.set('operation',mode);
+    await assert.rejects(f.run,mode==='remove'?/staff=protected/:/staff=invalid/);
+  }
   assert.deepEqual(f.calls,[]);
 });
-test('failed staff email cancels only the created invitation',async()=>{
-  const f=staffFixture({send:false});
-  await assert.rejects(f.run,/staff=mail_failed/);
-  assert.deepEqual(f.calls,['invite','new@example.com','cancel']);
-});
-test('owner invitation uses LilyPique branding and requires account verification',async()=>{
-  const f=staffFixture();
-  await assert.rejects(f.run,/staff=invited/);
-  assert.deepEqual(f.calls,['invite','new@example.com']);
-  const {renderEmail}=load('lib/transactional-email.ts',{'next/server':{},'@/lib/money':load('lib/money.ts'),'@/config/vip':policy});
-  const invite=renderEmail({kind:'staff',id:'internal-only'});
-  assert.match(invite.subject,/LilyPique/);
-  assert.match(invite.html,/account\?invite=1/);
-  assert.doesNotMatch(invite.html,/internal-only/);
-  assert.match(invite.text,/Verify your email/);
+test('failed admin grant cleans up only the newly created user',async()=>{
+  const f=staffFixture({failGrant:true});await assert.rejects(f.run,/staff=error/);
+  assert.equal(f.calls.at(-1),'cleanup:new-admin');
 });
