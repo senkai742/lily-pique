@@ -34,7 +34,7 @@ test('expired or already used email link returns a visible failure', async () =>
   const f = fixture(true); assert.equal((await f.visit('?code=expired')).location, 'https://shop.example/account?signin=expired');
 });
 test('missing or unsupported tokens never invoke authentication', async () => {
-  for (const query of ['', '?token_hash=x&type=recovery', '?token_hash=x&type=invalid', '?type=email']) {
+  for (const query of ['', '?token_hash=x&type=invite', '?token_hash=x&type=invalid', '?type=email']) {
     const f = fixture(); assert.equal((await f.visit(query)).location, 'https://shop.example/account?signin=expired'); assert.equal(f.calls.length, 0);
   }
 });

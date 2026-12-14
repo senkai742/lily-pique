@@ -1,5 +1,7 @@
 "use client";
 
+import {vipDiscount} from "@/config/vip";
+import {money} from "@/lib/money";
 import React, { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -13,9 +15,10 @@ export default function CartDrawer() {
     setIsDrawerOpen,
     updateQuantity,
     removeFromCart,
-    cartTotal,
+    cartTotal,vip,
   } = useCart();
 
+  const discount=vipDiscount(cartTotal,vip);
   // Close drawer on escape key
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -136,7 +139,7 @@ export default function CartDrawer() {
                     </div>
                     
                     <p className="text-sm font-semibold text-text">
-                      ৳ {(item.price * item.quantity).toLocaleString("en-BD")}
+                      {money(item.price * item.quantity)}
                     </p>
                   </div>
                 </div>
@@ -148,9 +151,10 @@ export default function CartDrawer() {
         {/* Footer */}
         {cart.length > 0 && (
           <div className="border-t border-gold/20 bg-secondary/10 p-6">
+            {discount>0 && <p className="mb-2 flex justify-between text-sm text-emerald-800"><span>VIP product savings</span><span>− {money(discount)}</span></p>}
             <div className="flex justify-between text-lg font-serif text-text mb-6">
               <span>Subtotal</span>
-              <span className="font-bold">৳ {cartTotal.toLocaleString("en-BD")}</span>
+              <span className="font-bold">{money(cartTotal-discount)}</span>
             </div>
             <Link
               href="/checkout"

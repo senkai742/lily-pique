@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
 import { ShoppingBag, ChevronLeft, ChevronRight } from "lucide-react";
 import { useCart } from "@/app/context/CartContext";
-import { vipDiscount, VIP_DISCOUNT_PERCENT } from "@/config/vip";
+import ProductPrice from "@/app/components/ProductPrice";
 import { Product } from "@/app/types/product";
 
 export default function ProductCard({ product }: { product: Product }) {
@@ -16,10 +16,7 @@ export default function ProductCard({ product }: { product: Product }) {
   const variant = product.variants[activeVariantIdx];
   const images = variant.images;
 
-  // Reset image index when variant changes
-  useEffect(() => {
-    setActiveImageIdx(0);
-  }, [activeVariantIdx]);
+
 
   // Auto-advance slideshow
   useEffect(() => {
@@ -54,18 +51,10 @@ export default function ProductCard({ product }: { product: Product }) {
   };
 
   const regularPrice = Number(variant.price);
-  const memberPrice = regularPrice - vipDiscount(regularPrice, true);
-  const roundedMemberPrice = Math.round(memberPrice);
 
   return (
     <Link href={`/products/${product.id}`} className="group flex flex-col h-full relative">
 
-      <div className="pointer-events-none absolute right-1 top-2 z-20 rounded-lg bg-[#f5e7ef] px-2.5 py-1.5 text-right text-[#53354b] shadow-sm ring-1 ring-black/5 sm:right-2">
-        <span className="block text-[10px] font-semibold leading-tight">VIP price · {VIP_DISCOUNT_PERCENT}% off</span>
-        <span className="mt-0.5 block text-sm font-bold leading-tight tabular-nums">
-          {Math.abs(memberPrice - roundedMemberPrice) >= 0.005 && "≈ "}৳{roundedMemberPrice.toLocaleString("en-BD")}
-        </span>
-      </div>
 
       {/* Image Slideshow */}
       <div className="relative aspect-[4/5] overflow-hidden rounded-t-[5rem] rounded-b-xl bg-secondary/20 shadow-sm transition-all duration-500 group-hover:shadow-xl group-hover:shadow-primary/10 ring-1 ring-gold/10">
@@ -139,7 +128,7 @@ export default function ProductCard({ product }: { product: Product }) {
               <button
                 key={v.color}
                 title={v.color}
-                onClick={(e) => { e.preventDefault(); setActiveVariantIdx(i); }}
+                onClick={(e) => { e.preventDefault(); setActiveImageIdx(0); setActiveVariantIdx(i); }}
                 className={`h-5 w-5 rounded-full border-2 transition-all ${
                   i === activeVariantIdx
                     ? "border-primary scale-110 shadow-md"
@@ -153,9 +142,7 @@ export default function ProductCard({ product }: { product: Product }) {
         )}
 
         <div className="mt-auto pt-3 flex flex-col gap-2.5">
-          <p className="text-base font-semibold tabular-nums text-text">
-            ৳{regularPrice.toLocaleString("en-BD")}
-          </p>
+          <ProductPrice price={regularPrice} />
 
           <button
             onClick={handleAddToCart}

@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Flower2, MessageCircle } from "lucide-react";
 import { siteConfig } from "@/config/site";
-import navItems from "@/config/navItems";
+import { footerLinks } from "@/config/navItems";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -94,7 +94,7 @@ export default function Footer() {
               Explore
             </h3>
             <ul className="space-y-3">
-              {[...navItems, { title: "Delivery & Returns", href: "/delivery-returns" }].map((item) => (
+              {footerLinks.map((item) => (
                 <li key={item.title}>
                   <Link
                     href={item.href}

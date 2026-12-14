@@ -1,11 +1,20 @@
 "use client";
 
+import type { Details } from "@/lib/address-book";
+import { writeAddress } from "@/app/account/actions";
+import { money } from "@/lib/money";
 import LoadingButton from "@/app/components/LoadingButton";
 import { useCart } from "@/app/context/CartContext";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { additionalItemDeliveryMessage, deliveryCharges, freeDeliveryMessage, getDeliveryCharge, orderPolicies } from "@/config/order-policy";
+import {
+  additionalItemDeliveryMessage,
+  deliveryCharges,
+  freeDeliveryMessage,
+  getDeliveryCharge,
+  orderPolicies,
+} from "@/config/order-policy";
 import { earliestDeliveryDate, vipDiscount } from "@/config/vip";
 import { ArrowLeft, ShoppingBag, CheckCircle2 } from "lucide-react";
 
@@ -16,6 +25,7 @@ function FormField({
   placeholder,
   required = true,
   half = false,
+  defaultValue,
 }: {
   label: string;
   id: string;
@@ -23,6 +33,7 @@ function FormField({
   placeholder?: string;
   required?: boolean;
   half?: boolean;
+  defaultValue?: string;
 }) {
   return (
     <div className={half ? "col-span-1" : "col-span-2"}>
@@ -32,6 +43,7 @@ function FormField({
       <input
         id={id}
         name={id}
+        defaultValue={defaultValue}
         type={type}
         placeholder={placeholder}
         required={required}
@@ -60,23 +72,53 @@ export default function CheckoutPage() {
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
   const [deliveryZone, setDeliveryZone] = useState<keyof typeof deliveryCharges>("inside");
-  const [account, setAccount] = useState<{ signedIn: boolean; vip: boolean } | null>(null);
+  const [account, setAccount] = useState<{ signedIn: boolean; vip: boolean; details: Details | null } | null>(
+    null,
+  );
+  const [addressId, setAddressId] = useState("");
+  const [save, setSave] = useState(false);
+  const [saveMessage, setSaveMessage] = useState("");
+  const details = account?.details;
+  const address = details?.addresses.find((item) => item.id === addressId);
   const [accountError, setAccountError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
+    let identity: string | undefined;
     async function refreshAccount() {
       try {
-        const response = await fetch("/api/account", { cache: "no-store", signal: controller.signal });
+        const response = await fetch("/api/account?checkout=1", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (!response.ok) throw new Error("Unable to check membership. Refresh checkout before paying.");
         const result = await response.json();
-        setAccount(result); setAccountError("");
+        if (controller.signal.aborted) return;
+        const next = result.details?.userId ?? "guest";
+        if (identity !== undefined && identity !== next) {
+          window.location.reload();
+          return;
+        }
+        if (identity === undefined) {
+          const first = result.details?.addresses[0];
+          if (first) {
+            setAddressId(first.id);
+            setDeliveryZone(first.delivery_zone);
+          }
+        }
+        identity = next;
+        setAccount(result);
+        setAccountError("");
       } catch (error) {
-        if (!controller.signal.aborted) setAccountError(error instanceof Error ? error.message : "Unable to check membership.");
+        if (!controller.signal.aborted)
+          setAccountError(error instanceof Error ? error.message : "Unable to check membership.");
       }
     }
     void refreshAccount();
     window.addEventListener("focus", refreshAccount);
-    return () => { controller.abort(); window.removeEventListener("focus", refreshAccount); };
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", refreshAccount);
+    };
   }, []);
   const discount = vipDiscount(cartTotal, account?.vip === true);
   const unitCount = cart.reduce((count, item) => count + item.quantity, 0);
@@ -129,6 +171,20 @@ export default function CheckoutPage() {
 
       clearCart();
       setSubmitted(true);
+      if (save && details) {
+        data.set("userId", details.userId);
+        const selected = new FormData();
+        for (const key of ["userId", "label", "address", "city", "district", "postal_code", "delivery_zone"])
+          selected.set(key, String(data.get(key) ?? ""));
+        const outcome = await writeAddress(selected).catch(() => "error");
+        setSaveMessage(
+          outcome === "address"
+            ? "Delivery address saved."
+            : outcome === "duplicate"
+              ? "Order placed. That address label is already in use. Add the address in My Account with a different label."
+              : "Order placed. We couldn’t save the address. Please try again in My Account.",
+        );
+      }
     } catch (err) {
       console.error(err);
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
@@ -156,12 +212,15 @@ export default function CheckoutPage() {
           <span className="inline-block rounded-full bg-primary/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-primary">
             Order Confirmed
           </span>
-          <h1 className="mt-3 text-3xl sm:text-4xl font-serif font-bold text-text">Thank You for Your Order!</h1>
+          <h1 className="mt-3 text-3xl sm:text-4xl font-serif font-bold text-text">
+            Thank You for Your Order!
+          </h1>
           <p className="mt-2 text-text/60 max-w-md mx-auto">
             We&apos;ve received your request and will call you soon to confirm delivery details.
           </p>
         </div>
 
+        {saveMessage && <p role="status">{saveMessage}</p>}
         {createdOrderId && (
           <div className="w-full max-w-md rounded-2xl border border-primary/20 bg-white/80 p-5 backdrop-blur-sm shadow-sm text-left">
             <div className="text-xs font-semibold uppercase tracking-wider text-text/50">
@@ -187,6 +246,7 @@ export default function CheckoutPage() {
         )}
 
         <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
+          {saveMessage && <p role="status">{saveMessage}</p>}
           {createdOrderId && (
             <Link
               href={`/track-order?id=${createdOrderId}`}
@@ -227,9 +287,11 @@ export default function CheckoutPage() {
   return (
     <div className="min-h-screen aesthetic-bg py-12 px-4">
       <div className="mx-auto max-w-6xl">
-
         {/* Back */}
-        <Link href="/products" className="mb-8 inline-flex items-center gap-2 text-sm text-text/50 hover:text-primary transition-colors">
+        <Link
+          href="/products"
+          className="mb-8 inline-flex items-center gap-2 text-sm text-text/50 hover:text-primary transition-colors"
+        >
           <ArrowLeft size={16} />
           Back to shopping
         </Link>
@@ -237,21 +299,64 @@ export default function CheckoutPage() {
         <h1 className="mb-10 text-4xl font-serif font-bold text-text">Checkout</h1>
 
         <form onSubmit={handleSubmit} className="grid gap-8 lg:grid-cols-3">
-
           {/* Left — Forms */}
           <div className="lg:col-span-2 space-y-8">
-
             {/* Contact */}
             <div className="rounded-2xl border border-primary/10 bg-white/80 backdrop-blur-sm p-7 shadow-sm">
               <SectionHeading number="1" title="Contact Information" />
-              <div className="mb-5 rounded-xl bg-primary/5 p-4 text-sm text-text/70">
-                {accountError ? <p role="alert" className="text-red-600">{accountError}</p> : !account ? "Checking membership…" : account.vip ? "VIP Bloom Club · Your 15% product discount is active." : account.signedIn ? <Link href="/vip-membership" className="text-primary underline">Join VIP Bloom Club for 15% off products.</Link> : <><Link href="/account" className="text-primary underline">Sign in</Link> to use your VIP benefits or save this order to your account.</>}
+              <div
+                className={`mb-5 rounded-xl p-4 text-sm ${account?.vip ? "bg-emerald-50 text-emerald-900" : "bg-primary/5 text-text/80"}`}
+              >
+                {accountError ? (
+                  <p role="alert" className="text-red-600">
+                    {accountError}
+                  </p>
+                ) : !account ? (
+                  "Checking membership…"
+                ) : account.vip ? (
+                  "VIP Bloom Club · Your 15% product discount is active."
+                ) : account.signedIn ? (
+                  <Link href="/vip-membership" className="text-primary underline">
+                    Join VIP Bloom Club for 15% off products.
+                  </Link>
+                ) : (
+                  <>
+                    <Link href="/account" className="text-primary underline">
+                      Sign in
+                    </Link>{" "}
+                    to use your VIP benefits or save this order to your account.
+                  </>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <FormField label="First Name" id="first_name" placeholder="Sarah" half />
-                <FormField label="Last Name" id="last_name" placeholder="Johnson" half />
-                <FormField label="Email Address" id="email" type="email" placeholder="sarah@example.com" />
-                <FormField label="Phone Number" id="phone" type="tel" placeholder="+880 1700 000000" />
+                <FormField
+                  label="First Name"
+                  id="first_name"
+                  defaultValue={details?.contact.first_name}
+                  placeholder="Sarah"
+                  half
+                />
+                <FormField
+                  label="Last Name"
+                  id="last_name"
+                  defaultValue={details?.contact.last_name}
+                  placeholder="Johnson"
+                  half
+                />
+                <FormField
+                  label="Email Address"
+                  id="email"
+                  defaultValue={details?.contact.email}
+                  type="email"
+                  placeholder="sarah@example.com"
+                />
+                <FormField
+                  label="Phone Number"
+                  id="phone"
+                  defaultValue={details?.contact.phone}
+                  type="tel"
+                  placeholder="+880 1700 000000"
+                />
               </div>
             </div>
 
@@ -260,11 +365,43 @@ export default function CheckoutPage() {
               <SectionHeading number="2" title="Delivery Address" />
 
               <div className="mb-5">
-                <label htmlFor="delivery_zone" className="mb-1.5 block text-sm font-medium text-text/70">Delivery area</label>
-                <select id="delivery_zone" name="delivery_zone" value={deliveryZone}
+                {details && details.addresses.length > 0 && (
+                  <label className="mb-4 block text-sm font-medium">
+                    Saved address
+                    <select
+                      className="mt-1 block w-full rounded-xl border border-primary/25 bg-white p-3"
+                      value={addressId}
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        setAddressId(id);
+                        setSave(false);
+                        setDeliveryZone(
+                          details.addresses.find((a) => a.id === id)?.delivery_zone ?? "inside",
+                        );
+                      }}
+                    >
+                      <option value="">Use a new address</option>
+                      {details.addresses.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.label} · {item.address}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label htmlFor="delivery_zone" className="mb-1.5 block text-sm font-medium text-text/70">
+                  Delivery area
+                </label>
+                <select
+                  id="delivery_zone"
+                  name="delivery_zone"
+                  value={deliveryZone}
                   onChange={(event) => setDeliveryZone(event.target.value as keyof typeof deliveryCharges)}
-                  className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text focus:outline-2 focus:outline-primary">
-                  <option value="inside">Inside Dhaka — {insideCharge === 0 ? "Free delivery" : `৳${insideCharge}`}</option>
+                  className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text focus:outline-2 focus:outline-primary"
+                >
+                  <option value="inside">
+                    Inside Dhaka — {insideCharge === 0 ? "Free delivery" : `৳${insideCharge}`}
+                  </option>
                   <option value="outside">Outside Dhaka — ৳{outsideCharge}</option>
                 </select>
                 <p className="mt-2 text-sm text-text/70">{freeDeliveryMessage}</p>
@@ -273,22 +410,105 @@ export default function CheckoutPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
-                  <label htmlFor="delivery_date" className="mb-1.5 block text-sm font-medium text-text/70">Delivery or event date <span className="text-primary">*</span></label>
-                  <input id="delivery_date" name="delivery_date" type="date" required min={earliestDeliveryDate()} className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text" />
-                  <p className="mt-2 text-xs text-text/60">Please allow at least 4 days. We’ll confirm delivery arrangements with you.</p>
+                  <label htmlFor="delivery_date" className="mb-1.5 block text-sm font-medium text-text/70">
+                    Delivery or event date <span className="text-primary">*</span>
+                  </label>
+                  <input
+                    id="delivery_date"
+                    name="delivery_date"
+                    type="date"
+                    required
+                    min={earliestDeliveryDate()}
+                    className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text"
+                  />
+                  <p className="mt-2 text-xs text-text/60">
+                    Please allow at least 4 days. We’ll confirm delivery arrangements with you.
+                  </p>
                 </div>
-                {account?.vip && <>
-                  <FormField label="Preferred delivery time (subject to availability)" id="preferred_delivery_time" placeholder="e.g. Afternoon, 2–5 PM" required={false} />
-                  <div className="col-span-2"><label htmlFor="note_card_message" className="mb-1.5 block text-sm font-medium text-text/70">Complimentary VIP note card</label><textarea id="note_card_message" name="note_card_message" maxLength={500} rows={3} placeholder="Your personal message (optional)" className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text" /></div>
-                </>}
-                <FormField label="Street Address" id="address" placeholder="123 Rose Garden Lane" />
-                <FormField label="City" id="city" placeholder="Dhaka" half />
-                <FormField label="District" id="district" placeholder="Dhaka" half />
-                <FormField label="Postal Code" id="postal_code" placeholder="1200" half />
-                <FormField label="Delivery Note" id="note" placeholder="e.g. Ring the bell" required={false} half />
+                {account?.vip && (
+                  <>
+                    <FormField
+                      label="Preferred delivery time (subject to availability)"
+                      id="preferred_delivery_time"
+                      placeholder="e.g. Afternoon, 2–5 PM"
+                      required={false}
+                    />
+                    <div className="col-span-2">
+                      <label
+                        htmlFor="note_card_message"
+                        className="mb-1.5 block text-sm font-medium text-text/70"
+                      >
+                        Complimentary VIP note card
+                      </label>
+                      <textarea
+                        id="note_card_message"
+                        name="note_card_message"
+                        maxLength={500}
+                        rows={3}
+                        placeholder="Your personal message (optional)"
+                        className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text"
+                      />
+                    </div>
+                  </>
+                )}
+                <FormField
+                  label="Street Address"
+                  id="address"
+                  key={addressId + "address"}
+                  defaultValue={address?.address}
+                  placeholder="123 Rose Garden Lane"
+                />
+                <FormField
+                  label="City"
+                  id="city"
+                  key={addressId + "city"}
+                  defaultValue={address?.city}
+                  placeholder="Dhaka"
+                  half
+                />
+                <FormField
+                  label="District"
+                  id="district"
+                  key={addressId + "district"}
+                  defaultValue={address?.district}
+                  placeholder="Dhaka"
+                  half
+                />
+                <FormField
+                  label="Postal Code"
+                  id="postal_code"
+                  key={addressId + "postal_code"}
+                  defaultValue={address?.postal_code}
+                  placeholder="1200"
+                  half
+                />
+                {details && !details.addressError && !addressId && (
+                  <div className="col-span-2 text-sm">
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />{" "}
+                      Save this address to my account
+                    </label>
+                    {save && (
+                      <input
+                        name="label"
+                        required
+                        maxLength={60}
+                        aria-label="Address label"
+                        className="mt-2 w-full rounded-xl border p-3"
+                        placeholder="Address label (Home, Office…)"
+                      />
+                    )}
+                  </div>
+                )}
+                <FormField
+                  label="Delivery Note"
+                  id="note"
+                  placeholder="e.g. Ring the bell"
+                  required={false}
+                  half
+                />
               </div>
             </div>
-
           </div>
 
           {/* Right — Order Summary */}
@@ -304,23 +524,23 @@ export default function CheckoutPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="truncate text-sm font-medium text-text">
-                        {item.name.replace(` - ${item.color || item.name.split(" - ").pop()}`, '')}
+                        {item.name.replace(` - ${item.color || item.name.split(" - ").pop()}`, "")}
                       </p>
-                      
+
                       {(item.color || item.name.includes(" - ")) && (
                         <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-500">
-                          <span 
-                            className="w-2 h-2 rounded-full border border-black/10" 
-                            style={{ backgroundColor: item.colorHex || '#ccc' }} 
+                          <span
+                            className="w-2 h-2 rounded-full border border-black/10"
+                            style={{ backgroundColor: item.colorHex || "#ccc" }}
                           />
                           <span>{item.color || item.name.split(" - ").pop()}</span>
                         </div>
                       )}
-                      
+
                       <p className="mt-0.5 text-xs text-text/50">Qty: {item.quantity}</p>
                     </div>
                     <p className="text-sm font-semibold text-text shrink-0">
-                      ৳ {(item.price * item.quantity).toLocaleString("en-BD")}
+                      {money(item.price * item.quantity)}
                     </p>
                   </div>
                 ))}
@@ -329,16 +549,23 @@ export default function CheckoutPage() {
               <div className="mt-5 space-y-2 border-t border-primary/10 pt-5 text-sm text-text/70">
                 <div className="flex justify-between">
                   <span>Subtotal</span>
-                  <span>৳ {cartTotal.toLocaleString("en-BD")}</span>
+                  <span>{money(cartTotal)}</span>
                 </div>
+                {discount > 0 && (
+                  <div className="flex justify-between text-emerald-800">
+                    <span>VIP product savings (15%)</span>
+                    <span>− {money(discount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span>Shipping</span>
-                  <span className={shipping === 0 ? "font-semibold text-emerald-700" : undefined}>{shipping === 0 ? "Free delivery" : `৳ ${shipping}`}</span>
+                  <span className={shipping === 0 ? "font-semibold text-emerald-700" : undefined}>
+                    {shipping === 0 ? "Free delivery" : money(shipping)}
+                  </span>
                 </div>
-                {discount > 0 && <div className="flex justify-between text-primary"><span>VIP savings (15%)</span><span>− ৳ {discount.toLocaleString("en-BD")}</span></div>}
                 <div className="flex justify-between border-t border-primary/10 pt-3 text-base font-bold text-text">
                   <span>Total</span>
-                  <span>৳ {grandTotal.toLocaleString("en-BD")}</span>
+                  <span>{money(grandTotal)}</span>
                 </div>
               </div>
 
@@ -349,26 +576,55 @@ export default function CheckoutPage() {
               <div className="mt-5 rounded-xl border border-primary/15 bg-primary/5 p-4">
                 <p className="mb-3 text-sm font-semibold text-text">Before placing your order</p>
                 <ul className="space-y-2 text-xs leading-relaxed text-text/70">
-                  {orderPolicies.map(({ title, text }) => <li key={title}><strong>{title}:</strong> {text}</li>)}
+                  {orderPolicies.map(({ title, text }) => (
+                    <li key={title}>
+                      <strong>{title}:</strong> {text}
+                    </li>
+                  ))}
                 </ul>
               </div>
               <div className="mt-4 flex items-start gap-2.5 text-xs leading-relaxed text-text/70">
-                <input id="policy_accepted" name="policy_accepted" type="checkbox" required className="mt-0.5 h-4 w-4 shrink-0 accent-primary" />
-                <label htmlFor="policy_accepted">I agree to the <Link href="/delivery-returns" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">delivery, payment and return policies</Link>.</label>
+                <input
+                  id="policy_accepted"
+                  name="policy_accepted"
+                  type="checkbox"
+                  required
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                />
+                <label htmlFor="policy_accepted">
+                  I agree to the{" "}
+                  <Link
+                    href="/delivery-returns"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary underline"
+                  >
+                    delivery, payment and return policies
+                  </Link>
+                  .
+                </label>
               </div>
-              {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+              {error && (
+                <p role="alert" className="mt-3 text-sm text-red-600">
+                  {error}
+                </p>
+              )}
 
-              <LoadingButton loading={loading} loadingText={"Placing order…"} type="submit"
+              <LoadingButton
+                loading={loading}
+                loadingText={"Placing order…"}
+                type="submit"
                 disabled={loading || !account || !!accountError}
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-primary py-3.5 text-sm font-bold uppercase tracking-widest text-white shadow-md transition-all hover:bg-text hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-70 active:scale-95"
-              >Place Order</LoadingButton>
+              >
+                Place Order
+              </LoadingButton>
 
               <p className="mt-3 text-center text-xs text-text/40">
                 By placing an order you agree to our terms &amp; conditions.
               </p>
             </div>
           </div>
-
         </form>
       </div>
     </div>

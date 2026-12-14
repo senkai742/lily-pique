@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 
 export type CartItem = {
@@ -14,8 +15,9 @@ export type CartItem = {
 };
 
 interface CartContextType {
+  vip: boolean;
   cart: CartItem[];
-  addToCart: (item: Omit<CartItem, "quantity">) => void;
+  addToCart: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
   removeFromCart: (id: string | number) => void;
   updateQuantity: (id: string | number, quantity: number) => void;
   clearCart: () => void;
@@ -32,17 +34,42 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
 
+  const pathname = usePathname();
+  const [vip, setVip] = useState(false);
+  useEffect(() => {
+    let request: AbortController | undefined;
+    async function refresh() {
+      request?.abort();
+      const current = new AbortController();
+      request = current;
+      try {
+        const response = await fetch("/api/account", { cache: "no-store", signal: current.signal });
+        const account = await response.json();
+        if (!current.signal.aborted) setVip(response.ok && account.vip === true);
+      } catch {
+        if (!current.signal.aborted) setVip(false);
+      }
+    }
+    void refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      request?.abort();
+      window.removeEventListener("focus", refresh);
+    };
+  }, [pathname]);
+
   // Load from local storage on mount
   useEffect(() => {
-    const savedCart = localStorage.getItem("lilypique-cart");
-    if (savedCart) {
+    const frame = requestAnimationFrame(() => {
       try {
-        setCart(JSON.parse(savedCart));
+        const savedCart = localStorage.getItem("lilypique-cart");
+        if (savedCart) setCart(JSON.parse(savedCart));
       } catch (e) {
         console.error("Failed to parse cart", e);
       }
-    }
-    setIsInitialized(true);
+      setIsInitialized(true);
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   // Save to local storage on change
@@ -52,15 +79,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [cart, isInitialized]);
 
-  const addToCart = (product: Omit<CartItem, "quantity">) => {
+  const addToCart = (product: Omit<CartItem, "quantity">, quantity = 1) => {
     setCart((prev) => {
       const existing = prev.find((item) => item.id === product.id);
       if (existing) {
         return prev.map((item) =>
-          item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+          item.id === product.id ? { ...item, quantity: item.quantity + quantity } : item,
         );
       }
-      return [...prev, { ...product, quantity: 1 }];
+      return [...prev, { ...product, quantity }];
     });
   };
 
@@ -73,9 +100,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       removeFromCart(id);
       return;
     }
-    setCart((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, quantity } : item))
-    );
+    setCart((prev) => prev.map((item) => (item.id === id ? { ...item, quantity } : item)));
   };
 
   const clearCart = () => setCart([]);
@@ -86,6 +111,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   return (
     <CartContext.Provider
       value={{
+        vip,
         cart,
         addToCart,
         removeFromCart,

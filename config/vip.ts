@@ -6,10 +6,10 @@ export const VIP_BKASH = {
 export const VIP_FEE = 1500;
 export const VIP_DISCOUNT_PERCENT = 15;
 export const vipBenefits = [
-  { title: "15% off every product", text: "Your lifetime discount applies automatically when you sign in. Delivery charges and membership fees are excluded." },
-  { title: "Priority order queue", text: "Your orders go ahead of standard orders waiting for processing, whichever products you choose." },
-  { title: "Complimentary custom note cards", text: "Add your personal message at checkout and we’ll include a note card with your order." },
-  { title: "Preferred delivery time", text: "Request a delivery time at checkout. We’ll confirm it based on available slots." },
+  { title: `${VIP_DISCOUNT_PERCENT}% off every product`, text: "Sign in to save automatically at checkout. Delivery charges stay the same." },
+  { title: "Priority processing", text: "Your order goes ahead of standard orders waiting to be processed." },
+  { title: "Free note cards", text: "Write a message at checkout and we’ll include it with your flowers." },
+  { title: "Preferred delivery time", text: "Request a time at checkout. We’ll confirm it based on available slots." },
 ];
 
 export function vipDiscount(subtotal: number, active: boolean) {

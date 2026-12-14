@@ -1,18 +1,26 @@
 "use client";
 import LoadingButton from "@/app/components/LoadingButton";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Clock3, MessageCircle } from "lucide-react";
+import { ArrowRight, Clock3, MessageCircle } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { VIP_FEE } from "@/config/vip";
 
-export default function JoinMembership({ pending, payment }: {
+export default function JoinMembership({ signedIn, pending, payment }: {
+  signedIn: boolean;
   pending: boolean; payment: { number: string; action: string } | null;
 }) {
   const [open, setOpen] = useState(false);
   const [submitted, setSubmitted] = useState(pending);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    panel.current?.focus({ preventScroll: true });
+    panel.current?.scrollIntoView({ block: "start" });
+  }, [open, submitted]);
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -29,8 +37,8 @@ export default function JoinMembership({ pending, payment }: {
   if (submitted) {
     const message = encodeURIComponent("Hi LilyPique! Could you check the status of my VIP Bloom Club request?");
     return (
-      <div className="-m-6 rounded-2xl bg-[#fff8eb] p-6 text-center ring-1 ring-amber-300/70 sm:-m-8 sm:p-8">
-        <div role="status">
+      <div className="flex flex-1 flex-col justify-center bg-[#fff8eb] p-6 text-center sm:p-8">
+        <div ref={panel} tabIndex={-1} role="status" className="scroll-mt-32">
           <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-amber-100 text-amber-800">
             <Clock3 size={24} aria-hidden="true" />
           </div>
@@ -56,9 +64,32 @@ export default function JoinMembership({ pending, payment }: {
       </div>
     );
   }
-  if (!payment) return <p className="text-sm leading-7">Membership payment instructions are currently unavailable. <Link href="/contact" className="text-primary underline">Contact us</Link>.</p>;
-  if (!open) return <button onClick={() => setOpen(true)} className="w-full rounded-full bg-primary px-5 py-3.5 font-semibold text-white">Join VIP Bloom Club — ৳{VIP_FEE.toLocaleString("en-BD")}</button>;
-  return <div className="overflow-hidden rounded-2xl border border-pink-200">
+  if (!open) {
+    const actionClass = "mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#684366] px-4 py-3.5 font-semibold text-white hover:bg-[#50314f]";
+    return (
+      <div className="p-6 sm:px-10">
+        <h2 className="flex flex-wrap items-baseline gap-3">
+          <span className="text-4xl font-semibold tracking-tight">৳{VIP_FEE.toLocaleString("en-BD")}</span>
+          <span className="text-sm font-medium">One-time fee · No renewals</span>
+        </h2>
+        <p className="mt-3 text-sm leading-6 text-text/80">
+          Pay by bKash and submit your transaction ID. We’ll activate your membership after verifying the payment.
+        </p>
+        {!signedIn ? (
+          <Link href="/account" className={actionClass}>Sign in to join <ArrowRight size={17} aria-hidden="true" /></Link>
+        ) : payment ? (
+          <button onClick={() => setOpen(true)} className={actionClass}>Join VIP Bloom Club <ArrowRight size={17} aria-hidden="true" /></button>
+        ) : (
+          <p className="mt-4">Payment instructions are currently unavailable. <Link href="/contact" className="underline">Contact us</Link></p>
+        )}
+        <p className="mt-3 text-center text-xs leading-5 text-text/75">
+          The fee is non-refundable. <a href="#terms" className="underline underline-offset-2">View member terms</a>
+        </p>
+      </div>
+    );
+  }
+  if (!payment) return null;
+  return <div ref={panel} tabIndex={-1} className="scroll-mt-24 overflow-hidden">
     <div className="bg-[#e2136e] px-6 py-5 text-white"><p className="text-lg font-semibold">Pay with bKash</p><p className="mt-1 text-sm">LilyPique VIP Bloom Club</p><p className="mt-3 text-3xl font-bold">৳{VIP_FEE.toLocaleString("en-BD")}</p></div>
     <div className="space-y-5 p-5 sm:p-6">
       <div className="rounded-xl bg-pink-50 p-4"><p className="text-sm">bKash number</p><p className="mt-1 select-all break-all text-xl font-bold text-[#e2136e]">{payment.number}</p></div>
@@ -68,7 +99,7 @@ export default function JoinMembership({ pending, payment }: {
         <div><label htmlFor="vip-name" className="mb-1 block text-sm">Full name</label><input id="vip-name" name="full_name" autoComplete="name" required maxLength={120} className="w-full rounded-xl border p-3" /></div>
         <div><label htmlFor="vip-phone" className="mb-1 block text-sm">Membership phone number</label><input id="vip-phone" name="phone" type="tel" autoComplete="tel" required maxLength={25} className="w-full rounded-xl border p-3" /></div>
         <div><label htmlFor="vip-transaction" className="mb-1 block text-sm">bKash transaction ID</label><input id="vip-transaction" name="transaction_id" required minLength={8} maxLength={30} pattern="[A-Za-z0-9]{8,30}" autoCapitalize="characters" className="w-full rounded-xl border p-3 uppercase" /></div>
-        <label className="flex items-start gap-3 text-xs leading-6"><input name="terms_accepted" type="checkbox" required className="mt-1" /><span>I accept the member terms, including the non-refundable ৳{VIP_FEE.toLocaleString("en-BD")} fee and personal lifetime membership.</span></label>
+        <label className="flex items-start gap-3 text-xs leading-6"><input name="terms_accepted" type="checkbox" required className="mt-1" /><span>I accept the <a href="#terms" className="underline">member terms</a>, including the non-refundable ৳{VIP_FEE.toLocaleString("en-BD")} fee and personal lifetime membership.</span></label>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <LoadingButton loading={busy} loadingText={"Submitting payment…"} disabled={busy} className="w-full rounded-full bg-[#e2136e] px-5 py-3 font-semibold text-white disabled:opacity-50">Submit payment for review</LoadingButton>
       </form>

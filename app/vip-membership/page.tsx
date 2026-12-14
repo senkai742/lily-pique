@@ -1,29 +1,94 @@
+import Image from "next/image";
 import Link from "next/link";
-import { Crown, Sparkles } from "lucide-react";
+import { ArrowRight, BadgeCheck, CalendarClock, ChevronDown, Crown, ListOrdered, Mail, Percent } from "lucide-react";
 import { customerContext } from "@/lib/customer";
-import { VIP_FEE, vipBenefits } from "@/config/vip";
+import { VIP_DISCOUNT_PERCENT, VIP_FEE, vipBenefits, vipDiscount } from "@/config/vip";
 import { membershipPaymentSettings } from "@/lib/vip-manual-payment";
 import JoinMembership from "./join";
 
 export const metadata = { title: "VIP Bloom Club | LilyPique", description: "Join LilyPique VIP Bloom Club for lifetime savings and floral privileges." };
 
+const icons = [Percent, ListOrdered, Mail, CalendarClock];
+const example = 2000;
+const money = (amount: number) => `৳${amount.toLocaleString("en-BD")}`;
+const terms = [
+  ["Payment and activation", `The one-time ${money(VIP_FEE)} bKash fee is non-refundable. After you submit the transaction ID, our team verifies the payment and activates your membership. Product orders are paid separately by cash on delivery.`],
+  ["Using your membership", `Membership is personal and linked to your account and registered phone number. It cannot be transferred. Sign in to receive ${VIP_DISCOUNT_PERCENT}% off products. Delivery charges and the membership fee are excluded.`],
+  ["Delivery and returns", "Order at least 4 days before your delivery or event. Priority processing does not guarantee a delivery time. Fresh flowers and custom handmade items cannot be returned."],
+];
+
 export default async function VipMembershipPage() {
   const { user, membership } = await customerContext();
-  return <main className="mx-auto max-w-5xl px-6 py-16 sm:py-24">
-    <div className="mb-12 text-center"><Crown aria-hidden="true" className="mx-auto mb-5 text-primary" size={40} /><p className="mb-3 text-xs font-bold uppercase tracking-[0.25em] text-primary">A little more bloom, for a lifetime</p><h1 className="font-serif text-4xl sm:text-6xl">LilyPique VIP Bloom Club</h1><p className="mx-auto mt-5 max-w-xl leading-7 text-text/60">Unlock exclusive floral elegance and save more on every special moment.</p><div className="mx-auto mt-8 w-full max-w-sm rounded-3xl border border-primary/20 bg-white px-8 py-7 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Lifetime membership</p>
-      <p className="mt-4 flex items-baseline justify-center gap-2 font-sans text-text" aria-label={`${VIP_FEE.toLocaleString("en-BD")} Bangladeshi taka, one-time membership fee`}>
-        <span aria-hidden="true" className="text-2xl font-medium text-primary">৳</span>
-        <span aria-hidden="true" className="text-5xl font-semibold leading-none tracking-tight tabular-nums sm:text-6xl">{VIP_FEE.toLocaleString("en-BD")}</span>
-        <span aria-hidden="true" className="text-xs font-semibold text-text/50">BDT</span>
-      </p>
-      <p className="mt-4 text-sm text-text/60">Pay once. Enjoy your benefits for life.</p>
-      <div className="mt-5 border-t border-primary/10 pt-4 text-sm font-semibold text-primary">15% off every product</div>
-    </div></div>
-    <div className="grid gap-5 sm:grid-cols-2">{vipBenefits.map(benefit => <section key={benefit.title} className="rounded-2xl border border-primary/15 bg-white p-6"><Sparkles aria-hidden="true" className="mb-4 text-primary" size={22} /><h2 className="mb-2 font-serif text-xl font-semibold">{benefit.title}</h2><p className="text-sm leading-7 text-text/65">{benefit.text}</p></section>)}</div>
-    <div className="mx-auto mt-10 max-w-xl rounded-2xl border border-primary/20 bg-white p-6 sm:p-8">
-      {membership?.status === "active" ? <><h2 className="font-serif text-2xl">Welcome, {membership.full_name}</h2><p className="mt-3 text-sm leading-7 text-text/70">Your lifetime membership is active for your account and registered phone {membership.phone}. Sign in to use your benefits.</p><Link href="/products" className="mt-5 inline-block rounded-full bg-primary px-6 py-3 font-semibold text-white">Shop your member benefits</Link></> : user ? <JoinMembership pending={!!membership} payment={membershipPaymentSettings()} /> : <><h2 className="font-serif text-2xl">Your membership starts here</h2><p className="my-4 text-sm leading-7 text-text/65">Sign in or create your account before joining. Membership belongs to your account and registered phone number.</p><Link href="/account" className="inline-block rounded-full bg-primary px-6 py-3 font-semibold text-white">Sign in to join VIP Bloom Club</Link></>}
-    </div>
-    <section className="mx-auto mt-10 max-w-2xl text-sm leading-7 text-text/70"><h2 className="mb-3 font-serif text-2xl text-text">Member terms</h2><ul className="list-disc space-y-2 pl-5"><li>Place all orders at least 4 days before the delivery or event date.</li><li>Product orders are payable by Cash on Delivery. VIP membership requires a separate bKash payment and admin approval.</li><li>The ৳1,500 membership fee is non-refundable. Membership is personal, non-transferable and tied to your account and registered phone number.</li><li>Membership activates after an admin checks and approves your bKash payment. The 15% discount applies to products only, excluding delivery and membership fees.</li><li>Priority handling does not guarantee a delivery time.</li><li>Fresh floral arrangements and custom handmade items cannot be returned.</li></ul><Link href="/delivery-returns" className="mt-4 inline-block text-primary underline">Delivery charges &amp; return policy</Link></section>
-  </main>;
+  const active = membership?.status === "active";
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-6 text-text sm:px-8 sm:py-10">
+      <section className="grid overflow-hidden rounded-3xl border border-primary/20 bg-white shadow-sm lg:grid-cols-2">
+        <div className="relative isolate flex flex-col justify-center overflow-hidden bg-[#432c41] p-6 text-white sm:p-10 lg:justify-start lg:py-14">
+          <Image src="/images/hero-floral.png" fill alt="" sizes="(min-width: 1024px) 540px, 100vw" className="-z-20 object-cover object-center" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#372134]/95 via-[#40253d]/85 to-[#40253d]/45" />
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#ffe5ba]">
+            <Crown size={18} aria-hidden="true" /> LilyPique · Lifetime membership
+          </p>
+          <h1 className="mt-4 font-serif text-4xl sm:text-5xl">VIP Bloom Club</h1>
+          <p className="mt-4 max-w-sm text-lg leading-7">
+            Save <strong>{VIP_DISCOUNT_PERCENT}% on every product</strong> and get priority on every order.
+          </p>
+          <p className="mt-6 border-t border-white/30 pt-4 text-sm leading-6">
+            Save <strong>{money(vipDiscount(example, true))}</strong> on a {money(example)} bouquet, before delivery.
+          </p>
+        </div>
+        <div className="flex min-w-0 flex-col justify-center">
+          {active ? (
+            <div className="flex flex-1 flex-col items-start justify-center bg-emerald-50/60 p-6 sm:p-10">
+              <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
+                <BadgeCheck size={20} aria-hidden="true" /> Lifetime membership active
+              </p>
+              <h2 className="mt-4 break-words font-serif text-2xl">Welcome, {membership.full_name}</h2>
+              <p className="mt-2 text-sm leading-6">Your discount applies automatically at checkout.</p>
+              <p className="mt-1 text-sm text-text/75">Registered phone · {membership.phone}</p>
+              <Link href="/products" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#684366] px-6 py-3 font-semibold text-white hover:bg-[#50314f]">
+                Shop with my discount <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            </div>
+          ) : (
+            <JoinMembership signedIn={!!user} pending={!!membership} payment={user ? membershipPaymentSettings() : null} />
+          )}
+        </div>
+      </section>
+
+      <section className="my-10 sm:my-12">
+        <h2 className="font-serif text-2xl sm:text-3xl">Member benefits</h2>
+        <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-7">
+          {vipBenefits.map(({ title, text }, index) => {
+            const Icon = icons[index];
+            return (
+              <li key={title} className="flex gap-3 lg:block">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#efdfed] text-[#70466d]">
+                  <Icon size={20} aria-hidden="true" />
+                </span>
+                <div className="lg:mt-3">
+                  <h3 className="font-semibold">{title}</h3>
+                  <p className="mt-1 text-sm leading-6 text-text/80">{text}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section id="terms" className="scroll-mt-24 border-t border-primary/25 pt-7">
+        <h2 className="font-serif text-2xl">Member terms</h2>
+        <p className="my-3 text-sm font-medium">Please order at least 4 days before delivery.</p>
+        {terms.map(([heading, body]) => (
+          <details key={heading} className="group border-b border-primary/20">
+            <summary className="flex cursor-pointer list-none items-center justify-between py-4 font-medium">
+              {heading}<ChevronDown size={18} className="group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <p className="max-w-3xl pb-5 text-sm leading-6 text-text/80">{body}</p>
+          </details>
+        ))}
+        <Link href="/delivery-returns" className="mt-5 inline-block text-sm underline underline-offset-4">Delivery charges &amp; return policy</Link>
+      </section>
+    </main>
+  );
 }

@@ -4,13 +4,14 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const ts = require('typescript');
 
-function load(path, dependencies = {}) {
+function load(path, dependencies = {}, globals = {}) {
   const module = { exports: {} };
   const source = ts.transpileModule(fs.readFileSync(path, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   vm.runInNewContext(source, { exports: module.exports, module, Date, Intl, URL, URLSearchParams, Response,
     process: { env: { RUPANTORPAY_API_KEY: "test", SITE_URL: "https://shop.example" } },
+    ...globals,
     require: name => { if (!(name in dependencies)) throw new Error(`Unexpected import: ${name}`); return dependencies[name]; },
   });
   return module.exports;
@@ -38,7 +39,7 @@ test('four-day notice uses Bangladesh date across midnight and month boundary', 
   assert.equal(policy.validDeliveryDate('2027-02-30', now), false);
 });
 function checkoutFixture({ active = false, signedIn = false, earlyAccess = false, bodyChanges = {}, accountError = false } = {}) {
-  const captured = { order: null, provider: null };
+  const captured = { order: null, provider: null, notifications: [] };
   const db = { from(table) {
     const query = {
       select() { return this; }, eq() { return this; },
@@ -49,6 +50,7 @@ function checkoutFixture({ active = false, signedIn = false, earlyAccess = false
     }; return query;
   } };
   const handler = load('app/api/orders/route.ts', {
+    '@/lib/transactional-email': {notifyCustomer: (email,event)=>captured.notifications.push({email,event})},
     'next/server': { NextResponse: Response },
     '@/lib/order-database': { orderDatabase: () => db },
     '@/config/order-policy': load('config/order-policy.ts'), '@/config/vip': policy,
@@ -113,7 +115,7 @@ test('customer accounts cannot invoke existing admin mutation endpoints', async 
     ['app/api/categories/route.ts', ['POST']], ['app/api/categories/[id]/route.ts', ['PUT', 'DELETE']],
     ['app/api/products/[id]/route.ts', ['DELETE']], ['app/api/orders/[id]/route.ts', ['PATCH']],
   ]) {
-    const route = load(path, { '@/utils/supabase/server': server, 'next/server': { NextResponse: Response } });
+    const route = load(path, { '@/lib/transactional-email': {notifyCustomer:()=>assert.fail('unauthorized notification')}, '@/utils/supabase/server': server, 'next/server': { NextResponse: Response } });
     for (const method of methods) assert.equal((await route[method]({}, { params: Promise.resolve({ id: 'test' }) })).status, 403);
   }
   assert.equal(tableTouched, false);
@@ -183,6 +185,7 @@ function activationFixture({ admin = true, checked = true, matched = true } = {}
   const form = new FormData(); form.set('membership_id', 'member-1'); form.set('transaction_id', 'abc1234567');
   if (checked) form.set('payment_checked', 'on');
   const actions = load('app/admin/dashboard/members/actions.ts', {
+    '@/lib/transactional-email': {notifyCustomer: ()=>{}},
     '@/utils/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'admin-1' } } }) }, rpc: async () => ({ data: admin }) }) },
     '@/lib/order-database': { orderDatabase: () => ({ from: () => ({
       update(value) { written = value; return this; }, eq(key, value) { filters.push([key, value]); return this; }, select() { return this; },
@@ -218,4 +221,100 @@ test('pending VIPs first, FIFO within groups, completed orders leave the queue',
   assert.deepEqual(queue(), [1,3,0,2,4]);
   orders[1].status = 'processing';
   assert.deepEqual(queue(), [3,0,2,4,1]);
+});
+
+test('only successful orders schedule a receipt with server totals', async () => {
+  const f=checkoutFixture({active:true});
+  assert.equal((await f.call()).status,201);
+  assert.equal(f.captured.notifications.length,1);
+  const {email,event}=f.captured.notifications[0];
+  assert.equal(email,'test@example.com');
+  assert.equal(event.total,1040);
+  assert.equal(event.discount,150);
+  const bad=checkoutFixture({bodyChanges:{grand_total:0}});
+  await bad.call();
+  assert.equal(bad.captured.notifications.length,0);
+});
+test('delivery order uses Dhaka dates and VIP priority within each day',()=>{
+  const {dhakaDate,deliveryBucket,compareDelivery}=load('lib/deliveries.ts',{'@/config/vip':policy});
+  const today=dhakaDate(new Date('2026-12-14T18:05:00Z'));
+  assert.equal(today,'2026-12-15');
+  const base={status:'processing',delivery_date:today,vip_member:false,created_at:'2026-12-11'};
+  const vip={...base,vip_member:true};
+  const past={...base,delivery_date:'2026-12-13'};
+  assert.deepEqual([base,vip,past].sort(compareDelivery),[past,vip,base]);
+  assert.equal(deliveryBucket(past,today),'overdue');
+  assert.equal(deliveryBucket(base,today),'today');
+  assert.equal(deliveryBucket({...past,status:'delivered'},today),'closed');
+  assert.equal(deliveryBucket({...base,delivery_date:null},today),'unscheduled');
+});
+test('emails escape product names and show precise savings, tracking and membership links',()=>{
+  const {renderEmail}=load('lib/transactional-email.ts',{'next/server':{},'@/lib/money':load('lib/money.ts'),'@/config/vip':policy});
+  const receipt=renderEmail({kind:'receipt',id:'abc',delivery:'2026-12-20',total:912.5,shipping:190,discount:127.5,items:[{quantity:1,name:'<Rose>',price:850}]});
+  assert.match(receipt.html,/&lt;Rose&gt;/);
+  assert.match(receipt.text,/912\.50/);
+  assert.match(receipt.text,/127\.50/);
+  assert.match(receipt.html,/track-order\?id=abc/);
+  assert.match(renderEmail({kind:'membership',id:'1'}).html,/vip-membership/);
+  assert.match(renderEmail({kind:'status',id:'abc',status:'shipped'}).subject,/shipped/);
+});
+test('checkout uses saved profile and falls back to verified membership details',async()=>{
+  const {customerDetails}=load('lib/address-book.ts');
+  const context={user:{id:'buyer',email:'buyer@example.com',user_metadata:{}},membership:{full_name:'Test Buyer',phone:'01712345678'},db:{from:()=>({select(){return this},eq(key,id){assert.equal(id,'buyer');return this},order:()=>({data:[]})})}};
+  const initial=await customerDetails(context);
+  assert.equal(initial.contact.last_name,'Buyer');
+  context.user.user_metadata={first_name:'New',last_name:'Name',contact_phone:'01812345678'};
+  assert.equal((await customerDetails(context)).contact.phone,'01812345678');
+  assert.equal(await customerDetails({user:null}),null);
+});
+test('status emails use the stored customer address and only fire on a change',async()=>{
+  const sent=[];
+  let stored='pending';
+  const db={rpc:async()=>({data:true}),from:()=>({
+    update(value){this.next=value.status;return this},
+    eq(key,value){assert.equal(key,'id');assert.equal(value,'123');return this},
+    neq(key,value){this.changed=stored!==value;return this},
+    select(){return this},
+    async maybeSingle(){stored=this.next;return {data:this.changed?{email:'buyer@example.com',id:'123'}:null}}
+  })};
+  const {PATCH}=load('app/api/orders/[id]/route.ts',{'next/server':{NextResponse:Response},'@/utils/supabase/server':{createClient:async()=>db},'@/lib/transactional-email':{notifyCustomer:(to,event)=>sent.push({to,event})}});
+  for(let i=0;i<2;i++)assert.equal((await PATCH({json:async()=>({status:'shipped',email:'wrong@example.com'})},{params:{id:'123'}})).status,200);
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].to,'buyer@example.com');
+  assert.equal(sent[0].event.status,'shipped');
+});
+test('reorder checks ownership and current variants before adding anything',async()=>{
+  const pid='11111111-1111-1111-1111-111111111111';
+  const filters=[];
+  let available=true;
+  const db={auth:{getUser:async()=>({data:{user:{id:'buyer'}}})},from:table=>({
+    select(){return this},in(){return this},
+    eq(key,value){filters.push([key,value]);return this},
+    single:async()=>({data:{order_items:[{product_id:pid,color:'Pink',quantity:2}]}}),
+    then(resolve){resolve({data:available?[{id:pid,name:'Lily',product_variants:[{color:'Pink',images:['/images/hero-floral.png'],price:850}]}]:[]})}
+  })};
+  const {reorderItems}=load('app/account/actions.ts',{'next/navigation':{},'@/utils/supabase/server':{createClient:async()=>db}});
+  const [item]=await reorderItems('abc');
+  assert.equal(item.quantity,2);
+  assert.equal(item.price,850);
+  assert.deepEqual(filters,[['id','abc'],['user_id','buyer'],['status','active']]);
+  available=false;
+  assert.equal(await reorderItems('abc'),null);
+});
+test('Resend delivery uses a single recipient and runs after the response',async()=>{
+  const tasks=[],calls=[];
+  const {notifyCustomer}=load('lib/transactional-email.ts',{
+    'next/server':{after:fn=>tasks.push(fn)},'@/lib/money':load('lib/money.ts'),'@/config/vip':policy
+  },{process:{env:{RESEND_API_KEY:'test-only'}},AbortSignal,fetch:async(url,init)=>{
+    calls.push({url,body:JSON.parse(init.body),headers:init.headers});return {ok:true};
+  }});
+  notifyCustomer('buyer@example.com',{kind:'membership',id:'abc'});
+  notifyCustomer('a@example.com,b@example.com',{kind:'membership',id:'bad'});
+  assert.equal(tasks.length,1);
+  assert.equal(calls.length,0);
+  await tasks[0]();
+  assert.equal(calls[0].url,'https://api.resend.com/emails');
+  assert.deepEqual(calls[0].body.to,['buyer@example.com']);
+  assert.equal(calls[0].headers['Idempotency-Key'],'membership-abc');
+  assert.match(calls[0].body.subject,/active/);
 });

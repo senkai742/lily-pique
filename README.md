@@ -50,3 +50,11 @@ See [the VIP deployment guide](docs/vip-bloom-club.md) for database migration, s
 Run `supabase/migrations/20261212_manual_vip_activation.sql` once before deploying. Edit `VIP_BKASH` in `config/vip.ts` to change the recipient or action, then redeploy. The join form remains unavailable if these settings are missing or invalid.
 
 Members submit the ৳1,500 payment transaction ID. Admin → VIP Bloom Club lists pending requests first. Check the actual bKash receipt and amount in your account, re-enter the submitted ID, and confirm payment to activate. User submissions alone never activate benefits. Submitted transaction IDs are unique; duplicate account/phone requests are rejected. Prior membership records remain intact. No gateway credentials or webhook setup are required.
+
+### Customer accounts and order emails
+
+1. In **Supabase → SQL Editor**, run `supabase/migrations/20261215_customer_addresses.sql` once after the existing VIP migrations. It adds private delivery addresses and the delivered-order savings total.
+2. In **Resend → API Keys**, create a sending key for the verified `lilypique.com` domain. In **Vercel → Project → Settings → Environment Variables**, set `RESEND_API_KEY` for Production and redeploy. For local email tests, put the key in `.env.local` and restart Next.js.
+3. In **My Account**, save contact details and an address. Checkout selects the newest saved address. Test with your own inbox and confirm the order receipt, order status update and VIP activation messages in Resend.
+
+Supabase SMTP still handles sign-up and password reset. The application sends order and membership emails from `noreply@lilypique.com` after a successful change. Missing credentials or delivery failures are logged in the server logs. There is no automatic retry.

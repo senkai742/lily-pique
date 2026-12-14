@@ -1,4 +1,5 @@
 "use server";
+import { notifyCustomer } from "@/lib/transactional-email";
 import { createClient } from "@/utils/supabase/server";
 import { orderDatabase } from "@/lib/order-database";
 import { normalizeTransactionId } from "@/lib/vip-manual-payment";
@@ -23,8 +24,9 @@ export async function activateMembership(data: FormData) {
     status: "active", payment_transaction_id: transaction,
     activated_at: new Date().toISOString(), reviewed_by: user!.id,
   }).eq("id", id).eq("status", "pending").eq("payment_method", "bkash")
-    .eq("submitted_transaction_id", transaction).select("id").maybeSingle();
+    .eq("submitted_transaction_id", transaction).select("id,email").maybeSingle();
   if (error || !activated) redirect("/admin/dashboard/members?result=failed");
+  notifyCustomer(activated.email,{kind:"membership",id:activated.id});
   revalidatePath("/", "layout");
   redirect("/admin/dashboard/members?result=activated");
 }

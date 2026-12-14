@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Search, X, ArrowRight, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
+import ProductPrice from "./ProductPrice";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -16,66 +17,72 @@ type SearchResultProduct = {
 
 export default function SearchModal() {
   const [isOpen, setIsOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, updateQuery] = useState("");
   const [results, setResults] = useState<SearchResultProduct[]>([]);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
+  const setQuery = useCallback((value: string) => {
+    updateQuery(value);
+    setResults([]);
+    setLoading(Boolean(value.trim()));
+  }, []);
+  const close = useCallback(() => {
+    setIsOpen(false);
+    setQuery("");
+  }, [setQuery]);
   // Keyboard shortcut Ctrl+K / Cmd+K to open
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
-        setIsOpen((prev) => !prev);
+        if (isOpen) close();
+        else setIsOpen(true);
       } else if (e.key === "Escape") {
-        setIsOpen(false);
+        close();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [isOpen, close]);
 
   // Focus input on open
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    } else {
-      setQuery("");
-      setResults([]);
-    }
+    if (!isOpen) return;
+    const timer = setTimeout(() => inputRef.current?.focus(), 50);
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
-  // Live search debounced
   useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
+    if (!query.trim()) return;
+    const controller = new AbortController();
     const timeout = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`);
-        if (res.ok) {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`, {
+          signal: controller.signal,
+        });
+        if (res.ok && !controller.signal.aborted) {
           const data = await res.json();
           setResults(data.products || []);
         }
       } catch (err) {
-        console.error("Search fetch error:", err);
+        if (!controller.signal.aborted) console.error("Search fetch error:", err);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 250);
 
-    return () => clearTimeout(timeout);
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
   }, [query]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (query.trim()) {
-      setIsOpen(false);
+      close();
       router.push(`/products?q=${encodeURIComponent(query.trim())}`);
     }
   };
@@ -86,7 +93,7 @@ export default function SearchModal() {
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="relative flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full bg-secondary/30 text-primary transition-all duration-200 hover:bg-secondary active:scale-95 border border-primary/20 shrink-0"
+        className="relative flex h-11 w-11 items-center justify-center rounded-full text-text sm:bg-secondary/30 sm:text-primary transition-all duration-200 hover:bg-secondary active:scale-95 sm:border border-primary/20 shrink-0"
         aria-label="Search blooms and products"
       >
         <Search className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -94,16 +101,19 @@ export default function SearchModal() {
 
       {/* Modal Backdrop */}
       {isOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-4 sm:pt-20 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200"
-          onClick={() => setIsOpen(false)}
+          onClick={close}
         >
           <div
             className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-gold/30 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Input Bar */}
-            <form onSubmit={handleSubmit} className="relative flex items-center border-b border-gold/20 px-3 sm:px-4 py-3 bg-zinc-50/50 gap-2">
+            <form
+              onSubmit={handleSubmit}
+              className="relative flex items-center border-b border-gold/20 px-3 sm:px-4 py-3 bg-zinc-50/50 gap-2"
+            >
               <Search size={18} className="text-primary/70 shrink-0 ml-1" />
               <input
                 ref={inputRef}
@@ -124,7 +134,7 @@ export default function SearchModal() {
               )}
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={close}
                 className="rounded-lg bg-zinc-100 hover:bg-zinc-200 p-1.5 text-zinc-500 transition-colors shrink-0"
                 aria-label="Close search"
               >
@@ -143,8 +153,13 @@ export default function SearchModal() {
 
               {!loading && query.trim() && results.length === 0 && (
                 <div className="py-10 text-center">
-                  <p className="text-sm font-medium text-zinc-700">No blooms matching &ldquo;{query}&rdquo;</p>
-                  <p className="text-xs text-zinc-400 mt-1">Try searching for generic terms like &ldquo;lily&rdquo;, &ldquo;rose&rdquo;, or bouquet style.</p>
+                  <p className="text-sm font-medium text-zinc-700">
+                    No blooms matching &ldquo;{query}&rdquo;
+                  </p>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Try searching for generic terms like &ldquo;lily&rdquo;, &ldquo;rose&rdquo;, or bouquet
+                    style.
+                  </p>
                 </div>
               )}
 
@@ -154,7 +169,7 @@ export default function SearchModal() {
                     <span>Products found ({results.length})</span>
                     <Link
                       href={`/products?q=${encodeURIComponent(query.trim())}`}
-                      onClick={() => setIsOpen(false)}
+                      onClick={close}
                       className="text-primary hover:underline font-bold"
                     >
                       View all in catalog &rarr;
@@ -164,7 +179,7 @@ export default function SearchModal() {
                     <Link
                       key={product.id}
                       href={`/products/${product.id}`}
-                      onClick={() => setIsOpen(false)}
+                      onClick={close}
                       className="flex items-center gap-3.5 rounded-xl p-2.5 hover:bg-zinc-50 transition-colors group"
                     >
                       <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-zinc-100 border border-zinc-200">
@@ -187,10 +202,11 @@ export default function SearchModal() {
                         <p className="text-xs text-zinc-400">{product.category}</p>
                       </div>
                       <div className="text-right">
-                        <span className="text-sm font-semibold text-zinc-900">
-                          ৳ {product.price.toLocaleString("en-BD")}
-                        </span>
-                        <ArrowRight size={14} className="text-zinc-300 group-hover:text-primary group-hover:translate-x-0.5 transition-all ml-auto mt-1" />
+                        <ProductPrice price={Number(product.price)} compact />
+                        <ArrowRight
+                          size={14}
+                          className="text-zinc-300 group-hover:text-primary group-hover:translate-x-0.5 transition-all ml-auto mt-1"
+                        />
                       </div>
                     </Link>
                   ))}
