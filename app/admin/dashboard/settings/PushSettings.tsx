@@ -74,7 +74,12 @@ export default function PushSettings({ publicKey }: { publicKey: string }) {
           : "Notifications enabled.",
       );
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Couldn’t update notifications.");
+      const reason = e instanceof Error ? e.message : "";
+      setMessage(
+        /push service error/i.test(reason)
+          ? "The browser couldn’t connect to its push service. Check browser notification settings and retry, or use Chrome on Android."
+          : reason || "Couldn’t update notifications.",
+      );
     } finally {
       setBusy(false);
     }
@@ -107,7 +112,7 @@ export default function PushSettings({ publicKey }: { publicKey: string }) {
           </button>
         )}
       </div>
-      <p className="mt-3 text-sm" role="status">
+      <p className="mt-4 rounded-xl bg-zinc-50 p-3 text-sm empty:hidden" role="status">
         {message || (!publicKey ? "Add the VAPID keys and redeploy to enable push." : "")}
       </p>
     </section>

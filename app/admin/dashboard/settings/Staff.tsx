@@ -1,4 +1,4 @@
-import { Users, ShieldCheck, UserPlus } from "lucide-react";
+import { ShieldCheck, UserPlus, X } from "lucide-react";
 import LoadingButton from "@/app/components/LoadingButton";
 import { orderDatabase } from "@/lib/order-database";
 import { manageStaff } from "./staff-actions";
@@ -14,9 +14,9 @@ const feedback: Record<string, string> = {
   error: "Couldn’t update admin access. Check the admin migration and try again.",
   incomplete: "Account creation was incomplete. Check the new account in Supabase before retrying.",
 };
-const input = "mt-2 w-full rounded-xl border border-zinc-300 px-3 py-2.5 text-base";
+const input = "mt-2 bg-white w-full rounded-xl border border-zinc-300 px-3 py-2.5 text-base";
 const button = "rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white";
-const panel = "rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6";
+const panel = "relative rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6";
 
 export default async function Staff({ userId, result }: { userId: string; result?: string }) {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY)
@@ -37,12 +37,13 @@ export default async function Staff({ userId, result }: { userId: string; result
   );
   return (
     <section id="staff" className={panel + " scroll-mt-20"}>
-      <h2 className="flex items-center gap-2 font-semibold">
-        <Users size={20} /> Admin management
+      <h2 className="flex items-center gap-2 text-xl font-semibold text-zinc-900">
+        Admins
+        <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-600">{members.length}</span>
       </h2>
-      <p className="mt-2 text-sm text-zinc-600">
+      <p className="mt-1 text-sm text-zinc-600 sm:pr-36">
         {owner
-          ? "Admins can manage orders, customers, products and VIP memberships. Only you can change staff access."
+          ? "You control who can access the dashboard."
           : "Only the store owner can add or remove admins."}
       </p>
       {!staff.some((row) => row.is_owner) && (
@@ -64,13 +65,14 @@ export default async function Staff({ userId, result }: { userId: string; result
         </p>
       )}
       {owner && (
-        <details className="mt-5 rounded-xl border border-zinc-200 p-4">
-          <summary className="cursor-pointer text-sm font-semibold">
-            <span className="inline-flex items-center gap-2 align-middle">
-              <UserPlus size={17} /> Add admin
-            </span>
+        <details className="group mt-4 sm:mt-0" open={["taken", "weak", "invalid"].includes(result ?? "")}>
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white hover:bg-zinc-800 focus-visible:outline-offset-4 sm:absolute sm:right-6 sm:top-6 [&::-webkit-details-marker]:hidden">
+            <UserPlus size={17} className="group-open:hidden" />
+            <span className="group-open:hidden">Add admin</span>
+            <X size={17} className="hidden group-open:block" />
+            <span className="hidden group-open:block">Cancel</span>
           </summary>
-          <form action={manageStaff} className="mt-4 space-y-4 text-sm">
+          <form action={manageStaff} className="mt-5 space-y-4 rounded-xl bg-zinc-50 p-4 text-sm">
             <input type="hidden" name="operation" value="create" />
             <label className="block">
               Admin email
@@ -103,27 +105,34 @@ export default async function Staff({ userId, result }: { userId: string; result
           </form>
         </details>
       )}
-      <h3 className="mt-5 text-sm font-semibold">Current admins · {members.length}</h3>
-      <ul className="divide-y divide-zinc-100">
+      <ul className="mt-5 divide-y divide-zinc-100 border-t border-zinc-100">
         {members.map((member) => (
-          <li key={member.user_id} className="py-4">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-zinc-600">
-              {member.is_owner ? (
-                <span className="inline-flex items-center gap-1 text-purple-800">
-                  <ShieldCheck size={16} />
-                  Owner · Super admin
-                </span>
-              ) : (
-                "Admin"
-              )}
-              {member.user_id === userId && (
-                <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-800">You</span>
-              )}
+          <li key={member.user_id} className="py-4 last:pb-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                aria-hidden
+                className="grid size-10 place-items-center rounded-full bg-purple-50 font-semibold uppercase text-purple-900"
+              >
+                {member.email[0]}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="break-all text-sm font-medium text-zinc-900">{member.email}</p>
+                {member.user_id === userId && <p className="text-xs text-zinc-500">You</p>}
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-700">
+                {member.is_owner ? (
+                  <>
+                    <ShieldCheck size={14} />
+                    Owner
+                  </>
+                ) : (
+                  "Admin"
+                )}
+              </span>
             </div>
-            <p className="mt-1 break-all text-sm font-medium">{member.email}</p>
             {owner && !member.is_owner && member.user_id !== userId && (
               <details className="mt-2 text-sm">
-                <summary className="cursor-pointer text-red-700">Remove admin</summary>
+                <summary className="w-fit cursor-pointer text-red-700">Remove admin</summary>
                 <form action={manageStaff} className="mt-3 space-y-3 rounded-xl bg-red-50 p-4">
                   <input type="hidden" name="operation" value="remove" />
                   <input type="hidden" name="id" value={member.user_id} />

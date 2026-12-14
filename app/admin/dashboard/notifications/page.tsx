@@ -24,7 +24,7 @@ export default async function Notifications({
   return (
     <div className="mx-auto max-w-3xl p-5 md:p-8">
       <h1 className="text-3xl font-bold">Notifications</h1>
-      <Link className="my-4 inline-block text-sm underline" href="/admin/dashboard/settings">
+      <Link className="my-4 inline-block text-sm underline" href="/admin/dashboard/settings?section=notifications">
         Manage device alerts
       </Link>
       {error ? (

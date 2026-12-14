@@ -118,7 +118,7 @@ export async function POST(req: Request) {
         title: "LilyPique",
         body: "Notifications are enabled on this device.",
         tag: "test",
-        url: "/admin/dashboard/settings",
+        url: "/admin/dashboard/settings?section=notifications",
       }))
     )
       return fail();
