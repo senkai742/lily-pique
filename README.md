@@ -63,7 +63,8 @@ Supabase SMTP still handles sign-up and password reset. The application sends or
 
 1. Run `supabase/migrations/20261216_admin_notifications.sql` in Supabase → SQL Editor after the VIP schema.
 2. In Vercel → Project → Settings → Environment Variables, copy `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` from the local `.env.local` file into Production. Keep the private key secret. Deploy the updated application. Reuse this pair across deployments.
-3. On each Android device, open the production site in Chrome, sign in at `/admin`, then go to Settings → Enable notifications → Allow. Tap Send test notification. Check Android and Chrome notification permissions if the alert does not appear.
+3. On each Android device, open the production site in Chrome, sign in at `/admin`, then go to Settings → Notifications → Enable notifications → Allow. Tap Send test notification. Check Android and Chrome notification permissions if the alert does not appear.
+4. On iPhone or iPad (16.4 or later), open `/admin` in Safari. Choose Share → Add to Home Screen, enable Open as Web App if shown, then tap Add. Launch from the Home Screen, sign in and use Settings → Notifications → Enable notifications → Allow. Send a test notification.
 
 Only enrolled admin devices receive push. The dashboard bell shows each admin’s history whether or not they enable push. Closing a tab or normal session expiry leaves the subscription in place. Sign out or disable notifications on that device to disconnect it. Removing an admin from `admin_users` removes all their subscriptions. Push delivery is best effort. Force-stopping Chrome, battery restrictions, offline devices and disabled notifications can delay or prevent it.
 

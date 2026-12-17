@@ -1,15 +1,17 @@
 "use client";
 
+import BuyNow from "@/app/components/BuyNow";
 import Image from "next/image";
 import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
 import { ShoppingBag, ChevronLeft, ChevronRight } from "lucide-react";
 import { useCart } from "@/app/context/CartContext";
-import ProductPrice from "@/app/components/ProductPrice";
+import { vipDiscount, VIP_DISCOUNT_PERCENT } from "@/config/vip";
+import { money } from "@/lib/money";
 import { Product } from "@/app/types/product";
 
 export default function ProductCard({ product }: { product: Product }) {
-  const { addToCart } = useCart();
+  const { addToCart, vip } = useCart();
   const [activeVariantIdx, setActiveVariantIdx] = useState(0);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
 
@@ -51,13 +53,20 @@ export default function ProductCard({ product }: { product: Product }) {
   };
 
   const regularPrice = Number(variant.price);
+  const memberPrice = regularPrice - vipDiscount(regularPrice, true);
 
   return (
-    <Link href={`/products/${product.id}`} className="group flex flex-col h-full relative">
+    <article className="@container group flex flex-col h-full relative">
+      <Link href={`/products/${product.id}`} aria-label={product.name} className="absolute inset-0 z-[1] rounded-xl" />
 
+
+      <div className="pointer-events-none absolute right-1 top-2 z-10 rounded-lg bg-[#f5e7ef] px-2 py-1 text-right text-[#53354b] shadow-sm ring-1 ring-black/5">
+        <span className="block text-[10px] font-semibold">VIP · {VIP_DISCOUNT_PERCENT}% off</span>
+        <span className="block text-xs font-bold tabular-nums">{money(memberPrice)}</span>
+      </div>
 
       {/* Image Slideshow */}
-      <div className="relative aspect-[4/5] overflow-hidden rounded-t-[5rem] rounded-b-xl bg-secondary/20 shadow-sm transition-all duration-500 group-hover:shadow-xl group-hover:shadow-primary/10 ring-1 ring-gold/10">
+      <div className="relative aspect-[3/4] shrink-0 overflow-hidden rounded-t-[5rem] rounded-b-xl bg-secondary/20 shadow-sm transition-all duration-500 group-hover:shadow-xl group-hover:shadow-primary/10 ring-1 ring-gold/10">
         {images.map((src, i) => (
           <Image
             key={src}
@@ -110,7 +119,7 @@ export default function ProductCard({ product }: { product: Product }) {
       </div>
 
       {/* Card Content */}
-      <div className="flex flex-1 flex-col pt-4 px-1">
+      <div className="flex flex-1 flex-col pt-3 px-1">
         <div className="space-y-1.5">
           <span className="inline-flex w-fit rounded-full border border-primary/20 bg-secondary/30 px-3 py-1 text-[9px] font-bold uppercase tracking-widest text-primary shadow-sm">
             {product.category}
@@ -123,13 +132,13 @@ export default function ProductCard({ product }: { product: Product }) {
 
         {/* Color Swatches */}
         {product.variants.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex flex-wrap gap-1.5">
             {product.variants.map((v, i) => (
               <button
                 key={v.color}
                 title={v.color}
                 onClick={(e) => { e.preventDefault(); setActiveImageIdx(0); setActiveVariantIdx(i); }}
-                className={`h-5 w-5 rounded-full border-2 transition-all ${
+                className={`relative z-[2] h-5 w-5 rounded-full border-2 transition-all ${
                   i === activeVariantIdx
                     ? "border-primary scale-110 shadow-md"
                     : "border-white/80 ring-1 ring-zinc-300 hover:scale-105"
@@ -141,18 +150,24 @@ export default function ProductCard({ product }: { product: Product }) {
           </div>
         )}
 
-        <div className="mt-auto pt-3 flex flex-col gap-2.5">
-          <ProductPrice price={regularPrice} />
-
+        <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-2 tabular-nums">
+          <strong className="text-base text-text">{money(vip ? memberPrice : regularPrice)}</strong>
+          {vip && <del className="text-xs text-text/65">{money(regularPrice)}</del>}
+        </div>
+        <div className="relative z-[2] mt-2 grid grid-cols-[44px_1fr] gap-1.5 @[220px]:grid-cols-2">
           <button
+            type="button"
             onClick={handleAddToCart}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-[11px] font-bold uppercase tracking-widest text-white shadow-md transition-all duration-300 hover:bg-text hover:-translate-y-0.5 hover:shadow-lg active:scale-95"
+            aria-label={`Add ${product.name} to cart`}
+            title="Add to Cart"
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 text-[11px] font-bold uppercase tracking-wide text-text transition hover:bg-primary/25 active:scale-95"
           >
-            <ShoppingBag size={14} strokeWidth={2} />
-            Add to Cart
+            <ShoppingBag size={17} aria-hidden />
+            <span className="hidden @[220px]:inline">Add to Cart</span>
           </button>
+          <BuyNow product={product.id} color={variant.color} />
         </div>
       </div>
-    </Link>
+    </article>
   );
 }

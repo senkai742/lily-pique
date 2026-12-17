@@ -58,22 +58,8 @@ export default async function RelatedProducts({
   }
 
   return (
-    <section className="mt-24 border-t border-zinc-200 pt-16">
-
-      <div className="mb-10 flex flex-col items-center text-center">
-        <span className="mb-3 text-[11px] font-bold uppercase tracking-[0.3em] text-primary">
-          Explore More
-        </span>
-
-        <h2 className="text-3xl font-serif text-text md:text-5xl">
-          Related Products
-        </h2>
-
-        <p className="mt-4 max-w-xl text-sm leading-relaxed text-text/70 md:text-base">
-          Discover more exquisite pieces from our {category} collection to complement your choice.
-        </p>
-      </div>
-
+    <section className="mt-14">
+      <h2 className="mb-6 font-serif text-3xl text-text">You may also like</h2>
       <ProductCarousel
         products={relatedProducts}
         categoryTitle={category}
