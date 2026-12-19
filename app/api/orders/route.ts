@@ -30,8 +30,17 @@ export async function POST(req: NextRequest) {
     }
     const noteCard = body.note_card_message ?? "";
     const preferredTime = body.preferred_delivery_time ?? "";
-    if (typeof noteCard !== "string" || noteCard.length > 500 || typeof preferredTime !== "string" || preferredTime.length > 120 || (!isVip && (noteCard.trim() || preferredTime.trim()))) {
+    if (typeof noteCard !== "string" || noteCard.length > 500 || typeof preferredTime !== "string" || preferredTime.length > 120 || (!isVip && noteCard.trim())) {
       return NextResponse.json({ error: "Please check your member note card and delivery preference." }, { status: 400 });
+    }
+    const recipientName = body.recipient_name ?? "";
+    const recipientPhone = body.recipient_phone ?? "";
+    if (typeof recipientName !== "string" || typeof recipientPhone !== "string" ||
+        recipientName.length > 120 || recipientPhone.length > 30 ||
+        ((body.recipient_name != null || body.recipient_phone != null) &&
+          (!recipientName.trim() || !/^\+?[0-9 ()-]+$/.test(recipientPhone.trim()) ||
+           !/^\d{7,15}$/.test(recipientPhone.replace(/\D/g, ""))))) {
+      return NextResponse.json({ error: "Enter the recipient’s name and a valid phone number." }, { status: 400 });
     }
     const deliveryZone = body.delivery_zone;
     if ((deliveryZone !== "inside" && deliveryZone !== "outside") || body.policy_accepted !== true) {
@@ -82,7 +91,8 @@ export async function POST(req: NextRequest) {
         vip_discount: discount,
         note_card_message: isVip ? noteCard.trim() || null : null,
         delivery_date: body.delivery_date,
-        preferred_delivery_time: isVip ? preferredTime.trim() || null : null,
+        preferred_delivery_time: preferredTime.trim() || null,
+        ...(recipientName.trim() && { recipient_name: recipientName.trim(), recipient_phone: recipientPhone.trim() }),
         first_name,
         last_name,
         email,

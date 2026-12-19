@@ -9,7 +9,7 @@ export const vipBenefits = [
   { title: `${VIP_DISCOUNT_PERCENT}% off every product`, text: "Sign in to save automatically at checkout. Delivery charges stay the same." },
   { title: "Priority processing", text: "Your order goes ahead of standard orders waiting to be processed." },
   { title: "Free note cards", text: "Write a message at checkout and we’ll include it with your flowers." },
-  { title: "Preferred delivery time", text: "Request a time at checkout. We’ll confirm it based on available slots." },
+  { title: "Priority scheduling", text: "VIP requests come first for the same delivery date, subject to available slots." },
 ];
 
 export function vipDiscount(subtotal: number, active: boolean) {

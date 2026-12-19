@@ -24,6 +24,7 @@ function FormField({
   type = "text",
   placeholder,
   required = true,
+  maxLength,
   half = false,
   defaultValue,
 }: {
@@ -32,6 +33,7 @@ function FormField({
   type?: string;
   placeholder?: string;
   required?: boolean;
+  maxLength?: number;
   half?: boolean;
   defaultValue?: string;
 }) {
@@ -46,6 +48,7 @@ function FormField({
         defaultValue={defaultValue}
         type={type}
         placeholder={placeholder}
+        maxLength={maxLength}
         required={required}
         className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text outline-none transition-all focus:ring-2 focus:ring-primary/20"
       />
@@ -77,6 +80,7 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
   const [account, setAccount] = useState<{ signedIn: boolean; vip: boolean; details: Details | null } | null>(
     null,
   );
+  const [gift, setGift] = useState(false);
   const [addressId, setAddressId] = useState("");
   const [save, setSave] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
@@ -161,6 +165,8 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
           payment_method: "cod",
           delivery_date: data.get("delivery_date"),
           note_card_message: data.get("note_card_message") ?? "",
+          recipient_name: data.get("recipient_name"),
+          recipient_phone: data.get("recipient_phone"),
           preferred_delivery_time: data.get("preferred_delivery_time") ?? "",
         }),
       });
@@ -427,31 +433,51 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
                     Please allow at least 4 days. We’ll confirm delivery arrangements with you.
                   </p>
                 </div>
-                {account?.vip && (
+                <FormField
+                  label="Preferred delivery time (optional, subject to availability)"
+                  id="preferred_delivery_time"
+                  placeholder="e.g. 2–5 PM"
+                  maxLength={120}
+                  required={false}
+                />
+                <label className="col-span-2 flex items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
+                  Deliver to someone else
+                </label>
+                {gift && (
                   <>
                     <FormField
-                      label="Preferred delivery time (subject to availability)"
-                      id="preferred_delivery_time"
-                      placeholder="e.g. Afternoon, 2–5 PM"
-                      required={false}
+                      label="Recipient name"
+                      id="recipient_name"
+                      maxLength={120}
+                      placeholder="Full name"
                     />
-                    <div className="col-span-2">
-                      <label
-                        htmlFor="note_card_message"
-                        className="mb-1.5 block text-sm font-medium text-text/70"
-                      >
-                        Complimentary VIP note card
-                      </label>
-                      <textarea
-                        id="note_card_message"
-                        name="note_card_message"
-                        maxLength={500}
-                        rows={3}
-                        placeholder="Your personal message (optional)"
-                        className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text"
-                      />
-                    </div>
+                    <FormField
+                      label="Recipient phone"
+                      id="recipient_phone"
+                      type="tel"
+                      maxLength={30}
+                      placeholder="01XXXXXXXXX"
+                    />
                   </>
+                )}
+                {account?.vip && (
+                  <div className="col-span-2">
+                    <label
+                      htmlFor="note_card_message"
+                      className="mb-1.5 block text-sm font-medium text-text/70"
+                    >
+                      Complimentary VIP note card
+                    </label>
+                    <textarea
+                      id="note_card_message"
+                      name="note_card_message"
+                      maxLength={500}
+                      rows={3}
+                      placeholder="Your personal message (optional)"
+                      className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text"
+                    />
+                  </div>
                 )}
                 <FormField
                   label="Street Address"

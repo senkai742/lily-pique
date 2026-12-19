@@ -368,3 +368,32 @@ test('failed admin grant cleans up only the newly created user',async()=>{
   const f=staffFixture({failGrant:true});await assert.rejects(f.run,/staff=error/);
   assert.equal(f.calls.at(-1),'cleanup:new-admin');
 });
+
+test('guest can request a time and send to a separate recipient without confirming a slot', async () => {
+  const f = checkoutFixture({bodyChanges:{recipient_name:' Robin ', recipient_phone:'01712345678', preferred_delivery_time:' Morning ', confirmed_delivery_time:'8 AM'}});
+  assert.equal((await f.call()).status,201);
+  assert.equal(f.captured.order.recipient_name,'Robin');
+  assert.equal(f.captured.order.recipient_phone,'01712345678');
+  assert.equal(f.captured.order.preferred_delivery_time,'Morning');
+  assert.equal(f.captured.order.confirmed_delivery_time,undefined);
+  assert.equal(f.captured.order.vip_member,false);
+});
+test('checkout rejects incomplete recipient and invalid time',async()=>{
+  for(const bodyChanges of [{recipient_name:'A'}, {recipient_phone:'01712345678'}, {recipient_name:'B',recipient_phone:'abc'}, {preferred_delivery_time:'a'.repeat(121)}]){
+    const f=checkoutFixture({bodyChanges});
+    assert.equal((await f.call()).status,400);
+    assert.equal(f.captured.order,null);
+  }
+});
+test('admin can record or clear a delivery window separately from order status',async()=>{
+  let saved;
+  const db={rpc:async()=>({data:true}),from:()=>db,update(v){saved=v;return db},eq:()=>db,neq:()=>db,maybeSingle:async()=>({data:saved}),select:()=>db};
+  const {PATCH}=load('app/api/orders/[id]/route.ts',{'next/server':{NextResponse:Response},'@/utils/supabase/server':{createClient:async()=>db},'@/lib/transactional-email':{}});
+  const patch=time=>PATCH({json:async()=>({confirmed_delivery_time:time})},{params:{id:'123'}});
+  assert.equal((await patch(' 2–4 PM ')).status,200);
+  assert.equal(saved.confirmed_delivery_time,'2–4 PM');
+  assert.equal(saved.status,undefined);
+  assert.equal((await patch('')).status,200);
+  assert.equal(saved.confirmed_delivery_time,null);
+  assert.equal((await patch(4)).status,400);
+});

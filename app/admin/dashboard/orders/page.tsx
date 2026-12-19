@@ -12,7 +12,7 @@ export default async function AdminOrders({searchParams}:{searchParams:Promise<{
       `
       id, created_at,
       first_name, last_name, email, phone,
-      address, city, district, postal_code, note,
+      address, city, district, postal_code, note, recipient_name, recipient_phone, confirmed_delivery_time,
       vip_member, vip_discount, note_card_message, delivery_date, preferred_delivery_time, delivery_zone, subtotal, shipping, grand_total, status, payment_method, payment_status,
       order_items (
         id, product_name, color, color_hex, image, price, quantity

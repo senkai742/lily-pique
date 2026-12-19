@@ -42,7 +42,7 @@ export default async function AccountPage({
     db
       .from("orders")
       .select(
-        "id, created_at, grand_total, status, payment_status, vip_discount, delivery_date, order_items(product_name,color,quantity)",
+        "id, created_at, grand_total, status, payment_status, vip_discount, delivery_date, confirmed_delivery_time, order_items(product_name,color,quantity)",
         { count: "exact" },
       )
       .eq("user_id", user.id)
@@ -196,7 +196,7 @@ export default async function AccountPage({
                   )}
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-primary/15 pt-4 text-sm">
                     <span>
-                      {order.delivery_date && stage >= 0 ? `Delivery · ${order.delivery_date}` : ""}
+                      {order.delivery_date && stage >= 0 ? `Delivery · ${order.delivery_date}${order.confirmed_delivery_time ? " · " + order.confirmed_delivery_time : ""}` : ""}
                     </span>
                     <Reorder id={order.id} />
                   </div>
