@@ -28,12 +28,12 @@ export default async function AdminOrders({searchParams}:{searchParams:Promise<{
   const rows = (orders as Order[] | null) ?? [];
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-3 md:p-8">
       {/* Header */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-zinc-900">Orders</h1>
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 hidden text-sm text-zinc-500 lg:block">
             {rows.length} order{rows.length !== 1 ? "s" : ""} total · Select a row for order details
           </p>
         </div>

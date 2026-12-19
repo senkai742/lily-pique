@@ -1,30 +1,43 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { X } from "lucide-react";
+import { CalendarDays, ChevronDown, Copy, MapPin, MessageCircle, Phone, X } from "lucide-react";
 import { money } from "@/lib/money";
 import type { Order } from "./OrdersTable";
 
-const link = "font-medium text-purple-800 underline underline-offset-4";
-const heading = "mb-2 text-base font-semibold text-zinc-900";
-const panel = "rounded-xl border border-zinc-200 bg-white p-4";
+const action = "inline-flex min-h-11 items-center gap-2 font-medium text-[#70416b] hover:underline";
+const summary =
+  "group flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 font-semibold text-zinc-900 [&::-webkit-details-marker]:hidden";
+const chevron = <ChevronDown size={17} className="shrink-0 text-zinc-500 group-open:rotate-180" />;
+
+export function deliveryDate(date: string | null) {
+  if (!date) return "Unscheduled";
+  return new Date(date + "T00:00:00Z").toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
 
 function Contact({ name, phone }: { name: string; phone: string }) {
-  const digits = phone.replace(/\D/g, "");
-  const whatsapp = digits.replace(/^01(?=\d{9}$)/, "8801");
+  const whatsapp = phone.replace(/\D/g, "").replace(/^01(?=\d{9}$)/, "8801");
   return (
-    <>
-      <p className="font-medium">{name}</p>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 py-2">
-        <a className={link} href={`tel:${phone}`}>
+    <div>
+      <p className="text-base font-semibold text-zinc-900">{name}</p>
+      <div className="flex flex-wrap gap-x-5">
+        <a className={action} href={`tel:${phone}`}>
+          <Phone size={16} />
           {phone}
         </a>
         {whatsapp && (
-          <a className={link} href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer">
+          <a className={action} href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer">
+            <MessageCircle size={16} />
             WhatsApp
           </a>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -38,13 +51,26 @@ export default function OrderDetails({
   onSaved: (value: string | null) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [editing, setEditing] = useState(false);
   const [copy, setCopy] = useState("Copy address");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
     ref.current?.showModal();
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
   }, []);
-  const address = [order.address, order.city, order.district, order.postal_code].filter(Boolean).join(", ");
+  const address = [
+    order.address,
+    order.city,
+    order.city?.trim().toLowerCase() === order.district?.trim().toLowerCase() ? null : order.district,
+    order.postal_code,
+  ]
+    .filter(Boolean)
+    .join(", ");
   const total = Number(order.grand_total);
   const closed = ["cancelled", "delivered"].includes(order.status.toLowerCase());
   const hasRecipient = order.recipient_name && order.recipient_phone;
@@ -64,6 +90,7 @@ export default function OrderDetails({
       if (!response.ok) throw new Error();
       const data = await response.json();
       onSaved(data.confirmed_delivery_time);
+      setEditing(false);
       setMessage(data.confirmed_delivery_time ? "Time saved." : "Confirmation cleared.");
     } catch {
       setMessage("Couldn’t save the time. Refresh the order and try again.");
@@ -71,47 +98,103 @@ export default function OrderDetails({
       setSaving(false);
     }
   }
+  const due = order.status === "cancelled" || order.payment_status === "paid" ? 0 : total;
+  const confirmed = order.confirmed_delivery_time;
+  const requested = order.preferred_delivery_time;
   return (
     <dialog
       ref={ref}
       onClose={close}
       aria-labelledby="order-title"
-      className="fixed inset-0 m-auto max-h-[92dvh] w-[94vw] max-w-3xl overflow-y-auto overscroll-contain rounded-2xl bg-zinc-50 text-sm text-zinc-700 shadow-xl backdrop:bg-black/40 [overflow-wrap:anywhere]"
+      className="fixed inset-0 m-auto h-dvh max-h-dvh w-screen max-w-none overflow-y-auto overscroll-contain bg-white text-sm text-zinc-700 shadow-xl outline-none backdrop:bg-black/40 sm:h-auto sm:max-h-[90dvh] sm:max-w-xl sm:rounded-2xl [overflow-wrap:anywhere]"
     >
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-200 bg-white px-5 py-3">
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-zinc-100 bg-white px-4 py-3 sm:px-6">
         <div>
           <h2 id="order-title" className="text-lg font-semibold text-zinc-900">
-            Order #{order.id.slice(0, 8).toUpperCase()} {order.vip_member && "· VIP priority"}
+            Order #{order.id.slice(0, 8).toUpperCase()}
           </h2>
-          <p className="text-xs capitalize">
-            {order.status} ·{" "}
-            {new Date(order.created_at).toLocaleString("en-GB", {
-              dateStyle: "medium",
-              timeStyle: "short",
-              timeZone: "Asia/Dhaka",
-            })}{" "}
-            (Dhaka)
+          <p className="capitalize text-zinc-600">
+            {order.status}
+            {order.vip_member && <span className="font-medium text-purple-800"> · VIP priority</span>}
           </p>
         </div>
         <button
-          className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-zinc-100"
           aria-label="Close order"
           onClick={() => ref.current?.close()}
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-zinc-100 focus-visible:ring-2 focus-visible:ring-purple-500"
         >
-          <X size={20} />
+          <X size={19} />
         </button>
       </header>
-      <div className="grid gap-4 p-3 sm:grid-cols-2 sm:p-5">
-        <section className={panel}>
-          <h3 className={heading}>Delivery · {order.delivery_date || "Unscheduled"}</h3>
-          <p className="whitespace-pre-line">{address || "Address unavailable"}</p>
+      <div className="divide-y divide-zinc-200 px-4 pb-8 sm:px-6">
+        <section className="py-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-base font-semibold text-zinc-900">
+              <CalendarDays size={18} className="shrink-0 text-[#70416b]" />
+              {deliveryDate(order.delivery_date)}
+            </h3>
+            {!closed && !editing && (
+              <button
+                className={action + " shrink-0"}
+                onClick={() => {
+                  setMessage("");
+                  setEditing(true);
+                }}
+              >
+                {confirmed ? "Edit time" : "Set time"}
+              </button>
+            )}
+          </div>
+          {confirmed && <p className="font-medium text-emerald-800">Confirmed · {confirmed}</p>}
+          {requested && <p>Requested · {requested}</p>}
+          {!closed && editing && (
+            <form onSubmit={save} className="my-2 space-y-2 rounded-xl bg-zinc-50 p-3">
+              <label className="block font-medium">
+                Confirmed time (Dhaka)
+                <input
+                  name="time"
+                  maxLength={120}
+                  defaultValue={confirmed || ""}
+                  placeholder="e.g. 2–4 PM"
+                  required={!confirmed}
+                  className="mt-2 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base"
+                />
+              </label>
+              {confirmed && <p>Leave blank to clear the time.</p>}
+              <button
+                disabled={saving}
+                className="min-h-11 rounded-lg bg-zinc-900 px-4 text-white disabled:opacity-50"
+              >
+                {saving ? "Saving…" : "Save time"}
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                className="ml-4 min-h-11"
+                onClick={() => {
+                  setEditing(false);
+                  setMessage("");
+                }}
+              >
+                Cancel
+              </button>
+            </form>
+          )}
+          <p role="status">{message}</p>
+          <div className="mt-3">
+            {hasRecipient && <p className="mb-1 text-zinc-500">Recipient</p>}
+            <Contact name={order.recipient_name || name} phone={order.recipient_phone || order.phone} />
+          </div>
+          <p className="mt-1 whitespace-pre-line text-base leading-6 text-zinc-900">
+            {address || "Address unavailable"}
+          </p>
           {order.delivery_zone && (
             <p className="mt-1 capitalize text-zinc-500">{order.delivery_zone} Dhaka</p>
           )}
           {address && (
-            <div className="my-3 flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-x-5">
               <button
-                className={link}
+                className={action}
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(address);
@@ -121,98 +204,74 @@ export default function OrderDetails({
                   }
                 }}
               >
+                <Copy size={15} />
                 {copy}
               </button>
               <a
-                className={link}
+                className={action}
                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address + ", Bangladesh")}`}
                 target="_blank"
                 rel="noreferrer"
               >
-                Google Maps
+                <MapPin size={16} />
+                Maps
               </a>
             </div>
           )}
-          <p className="mt-3 border-t border-zinc-100 pt-3">
-            Requested time · {order.preferred_delivery_time || "No preference"}
-          </p>
-          <p className="mt-1 font-medium">Confirmed time · {order.confirmed_delivery_time || "Not set"}</p>
-          {!closed && (
-            <form onSubmit={save} className="mt-3">
-              <label className="text-xs">
-                Agreed time in Dhaka (leave blank to clear)
-                <input
-                  name="time"
-                  maxLength={120}
-                  defaultValue={order.confirmed_delivery_time || ""}
-                  placeholder="e.g. 2–4 PM"
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-base"
-                />
-              </label>
-              <button
-                disabled={saving}
-                className="mt-2 rounded-lg bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
-              >
-                {saving ? "Saving…" : "Save time"}
-              </button>
-              <p role="status" className="mt-1 text-xs">
-                {message}
-              </p>
-            </form>
+          {order.note && (
+            <p className="mt-2 whitespace-pre-wrap rounded-xl bg-amber-50 p-3 text-amber-950">
+              <strong className="block">Instructions</strong>
+              {order.note}
+            </p>
           )}
         </section>
-        <section className={panel}>
-          <h3 className={heading}>Customer</h3>
-          <Contact name={name} phone={order.phone} />
-          <a className={link} href={`mailto:${order.email}`}>
-            {order.email}
-          </a>
-          <h3 className={heading + " mt-5"}>Recipient</h3>
-          {hasRecipient ? (
-            <Contact name={order.recipient_name!} phone={order.recipient_phone!} />
-          ) : (
-            <p>Use customer contact</p>
-          )}
-          <h3 className={heading + " mt-5"}>Special instructions</h3>
-          <p className="whitespace-pre-wrap">{order.note || "None"}</p>
-          {order.vip_member && (
-            <>
-              <h3 className={heading + " mt-5"}>VIP note card</h3>
-              <p className="whitespace-pre-wrap">{order.note_card_message || "No message provided"}</p>
-            </>
+        <section className="py-4">
+          <h3 className="mb-3 font-semibold text-zinc-900">Items to prepare</h3>
+          <ul className="space-y-3">
+            {order.order_items?.map((item) => (
+              <li key={item.id} className="flex items-center gap-3">
+                {item.image && (
+                  <Image
+                    src={item.image}
+                    alt=""
+                    width={44}
+                    height={56}
+                    className="h-14 w-11 rounded-lg object-cover"
+                  />
+                )}
+                <div className="flex-1">
+                  <p className="font-medium text-zinc-900">
+                    {item.quantity} × {item.product_name}
+                  </p>
+                  <p className="text-zinc-600">
+                    {item.color}
+                    {item.quantity > 1 && ` · ${money(Number(item.price))} each`}
+                  </p>
+                </div>
+                <span>{money(item.price * item.quantity)}</span>
+              </li>
+            ))}
+          </ul>
+          {order.note_card_message && (
+            <p className="mt-3 whitespace-pre-wrap rounded-xl bg-purple-50 p-3">
+              <strong className="block">VIP note card</strong>
+              {order.note_card_message}
+            </p>
           )}
         </section>
-        <section className={panel}>
-          <h3 className={heading}>Ordered products</h3>
-          {order.order_items?.map((item) => (
-            <div key={item.id} className="flex items-center gap-3 border-t border-zinc-100 py-3">
-              {item.image && (
-                <Image
-                  src={item.image}
-                  alt=""
-                  width={44}
-                  height={56}
-                  className="h-14 w-11 rounded-lg object-cover"
-                />
-              )}
-              <div className="flex-1">
-                <p className="font-medium">{item.product_name}</p>
-                {item.color}
-                <p>
-                  {item.quantity} × {money(Number(item.price))}
-                </p>
-              </div>
-              <strong>{money(item.price * item.quantity)}</strong>
-            </div>
-          ))}
-        </section>
-        <section className={panel}>
-          <h3 className={heading}>Payment</h3>
-          <p className="mb-3 capitalize">
-            {order.payment_method === "cod" ? "Cash on delivery" : order.payment_method} ·{" "}
-            {order.payment_status}
-          </p>
-          <dl className="space-y-2 tabular-nums">
+        <details>
+          <summary className={summary}>
+            <span>
+              {due ? "Balance due" : "Order total"}
+              <span className="block text-sm font-normal capitalize text-zinc-600">
+                {order.payment_method === "cod" ? "Cash on delivery" : order.payment_method} ·{" "}
+                {order.payment_status}
+              </span>
+            </span>
+            <span className="ml-auto text-lg">{money(due || total)}</span>
+            {chevron}
+          </summary>
+          <dl className="space-y-2 pb-4 tabular-nums">
             <div className="flex justify-between">
               <dt>Subtotal</dt>
               <dd>{money(Number(order.subtotal))}</dd>
@@ -233,10 +292,29 @@ export default function OrderDetails({
             </div>
             <div className="flex justify-between font-semibold">
               <dt>Balance due</dt>
-              <dd>{money(order.status === "cancelled" || order.payment_status === "paid" ? 0 : total)}</dd>
+              <dd>{money(due)}</dd>
             </div>
           </dl>
-        </section>
+        </details>
+        <details>
+          <summary className={summary}>
+            {hasRecipient ? "Ordered by " + name : "Customer & order details"}
+            {chevron}
+          </summary>
+          {hasRecipient && <Contact name={name} phone={order.phone} />}
+          <a className={action} href={`mailto:${order.email}`}>
+            {order.email}
+          </a>
+          <p>
+            Placed{" "}
+            {new Date(order.created_at).toLocaleString("en-GB", {
+              dateStyle: "medium",
+              timeStyle: "short",
+              timeZone: "Asia/Dhaka",
+            })}{" "}
+            (Dhaka)
+          </p>
+        </details>
       </div>
     </dialog>
   );

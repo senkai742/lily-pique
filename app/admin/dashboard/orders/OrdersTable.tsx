@@ -2,7 +2,8 @@
 import { compareDelivery, deliveryBucket } from "@/lib/deliveries";
 import { compareOrderQueue } from "@/config/vip";
 
-import OrderDetails from "./OrderDetails";
+import { money } from "@/lib/money";
+import OrderDetails, { deliveryDate } from "./OrderDetails";
 
 import Image from "next/image";
 import { useState } from "react";
@@ -158,81 +159,176 @@ export default function OrdersTable({
     }
   };
 
+  function statusPicker(order: Order) {
+    const statusKey = order.status?.toLowerCase() ?? "pending";
+    return (
+      <div className="relative inline-flex items-center">
+        <select
+          aria-label={`Status of order ${order.id.slice(0, 8)}`}
+          value={statusKey}
+          disabled={updatingId === order.id}
+          onChange={(e) => handleStatusChange(order.id, e.target.value)}
+          className={`min-h-11 lg:min-h-0 appearance-none cursor-pointer rounded-full pl-3 pr-7 py-1 text-xs font-medium border capitalize outline-none transition-all focus:ring-2 focus:ring-offset-1 focus:ring-zinc-400 disabled:opacity-50 ${STATUS_STYLES[statusKey] ?? STATUS_STYLES.pending}`}
+        >
+          {STATUS_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value} className="bg-white text-zinc-800">
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        <div className="pointer-events-none absolute right-2 flex items-center">
+          {updatingId === order.id ? (
+            <Loader2 size={12} className="animate-spin text-zinc-500" />
+          ) : (
+            <ChevronDown size={12} className="opacity-60" />
+          )}
+        </div>
+      </div>
+    );
+  }
+  const [showFilters, setShowFilters] = useState(false);
+  const countFilters = [date, zone, status].filter(Boolean).length;
+  function switchView(key: string) {
+    setView(key);
+    setDate("");
+    setStatus("");
+    setZone("");
+    setSearch("");
+  }
   return (
     <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
-      <div className="flex flex-wrap gap-2 p-4">
+      <div className="flex gap-2 p-3 lg:hidden">
+        <select
+          aria-label="Order view"
+          value={view}
+          onChange={(e) => switchView(e.target.value)}
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-zinc-200 px-2 text-sm"
+        >
+          {filters.map(([key, label]) => (
+            <option key={key} value={key}>
+              {label} · {orders.filter((o) => match(o, key)).length}
+            </option>
+          ))}
+        </select>
+        <button
+          className="rounded-xl bg-zinc-100 px-3 text-sm font-medium"
+          aria-expanded={showFilters}
+          onClick={() => setShowFilters(!showFilters)}
+        >
+          Filters{countFilters ? " · " + countFilters : ""}
+        </button>
+      </div>
+      <div className="hidden flex-wrap gap-2 p-4 lg:flex">
         {filters.map(([key, label]) => (
           <button
             key={key}
             aria-pressed={view === key}
             className={`rounded-full px-4 py-2 text-sm font-medium ${view === key ? "bg-zinc-900 text-white" : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"}`}
-            onClick={() => {
-              setView(key);
-              setDate("");
-              setStatus("");
-              setZone("");
-              setSearch("");
-            }}
+            onClick={() => switchView(key)}
           >
             {label} · {orders.filter((order) => match(order, key)).length}
           </button>
         ))}
       </div>
       <div className="flex flex-wrap items-end gap-3 border-b border-zinc-200 px-4 pb-4 text-sm">
-        <label className="grow">
-          Search
+        <label className="min-w-0 grow">
+          <span className="sr-only lg:not-sr-only">Search</span>
           <input
             type="search"
-            placeholder="Order ID, customer, phone or area"
+            placeholder="Search orders, people or area"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="mt-1 block w-full rounded-lg border p-2"
           />
         </label>
-        <label>
-          Delivery date
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="mt-1 block rounded-lg border p-2"
-          />
-        </label>
-        <label>
-          Area
-          <select
-            value={zone}
-            onChange={(e) => setZone(e.target.value)}
-            className="mt-1 block rounded-lg border p-2"
-          >
-            <option value="">All areas</option>
-            <option value="inside">Inside Dhaka</option>
-            <option value="outside">Outside Dhaka</option>
-          </select>
-        </label>
-        <label>
-          Status
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="mt-1 block rounded-lg border p-2"
-          >
-            <option value="">All statuses</option>
-            {STATUS_OPTIONS.filter(
-              (s) => view === "queue" || !["delivered", "cancelled"].includes(s.value),
-            ).map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className={showFilters ? "flex flex-wrap gap-3" : "hidden lg:flex lg:gap-3"}>
+          <label>
+            Delivery date
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="mt-1 block rounded-lg border p-2"
+            />
+          </label>
+          <label>
+            Area
+            <select
+              value={zone}
+              onChange={(e) => setZone(e.target.value)}
+              className="mt-1 block rounded-lg border p-2"
+            >
+              <option value="">All areas</option>
+              <option value="inside">Inside Dhaka</option>
+              <option value="outside">Outside Dhaka</option>
+            </select>
+          </label>
+          <label>
+            Status
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="mt-1 block rounded-lg border p-2"
+            >
+              <option value="">All statuses</option>
+              {STATUS_OPTIONS.filter(
+                (s) => view === "queue" || !["delivered", "cancelled"].includes(s.value),
+              ).map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
-      <p className="p-4 text-xs text-zinc-600" aria-live="polite">
+      <p className="hidden lg:block p-4 text-xs text-zinc-600" aria-live="polite">
         {visible.length} shown · Dhaka today {today} ·{" "}
         {view === "queue" ? "Pending VIP orders first" : "Open deliveries by date, VIP first on each date"}
       </p>
-      <div className="overflow-x-auto">
+      <ul className="divide-y divide-zinc-200 lg:hidden">
+        {!visible.length && <li className="p-5 text-sm">No matching orders.</li>}
+        {visible.map((order) => (
+          <li key={order.id} className="p-4 text-sm">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => toggle(order.id)}
+              className="block w-full text-left [overflow-wrap:anywhere]"
+            >
+              <span className="flex justify-between gap-2 text-xs text-zinc-500">
+                <span>#{order.id.slice(0, 8).toUpperCase()}</span>
+                {order.vip_member && <strong className="text-purple-800">VIP</strong>}
+                <span className="font-semibold text-zinc-900">{money(Number(order.grand_total))}</span>
+              </span>
+              <span className="my-1 block text-base font-semibold">
+                {order.first_name} {order.last_name}
+              </span>
+              <span className="block text-zinc-600">
+                {deliveryDate(order.delivery_date)}
+                {deliveryBucket(order, today) === "overdue" && (
+                  <strong className="text-red-700"> · Overdue</strong>
+                )}
+              </span>
+              <span className="block text-zinc-600">
+                {order.confirmed_delivery_time ||
+                  (order.preferred_delivery_time && "Requested · " + order.preferred_delivery_time)}
+              </span>
+            </button>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              {statusPicker(order)}
+              <button
+                type="button"
+                onClick={() => toggle(order.id)}
+                className="min-h-11 font-medium text-[#70416b]"
+              >
+                View order →
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto lg:block">
         <table className="w-full text-left text-sm">
           <thead className="bg-zinc-50/50 text-zinc-500">
             <tr>
@@ -257,7 +353,7 @@ export default function OrdersTable({
             ) : (
               visible.map((order) => {
                 const isOpen = expanded === order.id;
-                const statusKey = order.status?.toLowerCase() ?? "pending";
+
                 const itemCount = order.order_items?.reduce((s, i) => s + i.quantity, 0) ?? 0;
                 const items = order.order_items || [];
                 const previewItems = items.slice(0, 2);
@@ -385,27 +481,7 @@ export default function OrdersTable({
                     </td>
 
                     <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
-                      <div className="relative inline-flex items-center">
-                        <select
-                          value={statusKey}
-                          disabled={updatingId === order.id}
-                          onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                          className={`appearance-none cursor-pointer rounded-full pl-3 pr-7 py-1 text-xs font-medium border capitalize outline-none transition-all focus:ring-2 focus:ring-offset-1 focus:ring-zinc-400 disabled:opacity-50 ${STATUS_STYLES[statusKey] ?? STATUS_STYLES.pending}`}
-                        >
-                          {STATUS_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value} className="bg-white text-zinc-800">
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                        <div className="pointer-events-none absolute right-2 flex items-center">
-                          {updatingId === order.id ? (
-                            <Loader2 size={12} className="animate-spin text-zinc-500" />
-                          ) : (
-                            <ChevronDown size={12} className="opacity-60" />
-                          )}
-                        </div>
-                      </div>
+                      {statusPicker(order)}
                     </td>
 
                     <td className="px-4 py-4 text-right whitespace-nowrap">
