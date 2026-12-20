@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { CalendarDays, ChevronDown, Copy, MapPin, MessageCircle, Phone, X } from "lucide-react";
+import { eventTimeLabel } from "@/lib/deliveries";
 import { money } from "@/lib/money";
 import type { Order } from "./OrdersTable";
 
@@ -44,17 +45,12 @@ function Contact({ name, phone }: { name: string; phone: string }) {
 export default function OrderDetails({
   order,
   close,
-  onSaved,
 }: {
   order: Order;
   close: () => void;
-  onSaved: (value: string | null) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [editing, setEditing] = useState(false);
   const [copy, setCopy] = useState("Copy address");
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
   useEffect(() => {
     ref.current?.showModal();
     const previous = document.body.style.overflow;
@@ -72,35 +68,10 @@ export default function OrderDetails({
     .filter(Boolean)
     .join(", ");
   const total = Number(order.grand_total);
-  const closed = ["cancelled", "delivered"].includes(order.status.toLowerCase());
   const hasRecipient = order.recipient_name && order.recipient_phone;
   const name = order.first_name + " " + order.last_name;
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const time = new FormData(event.currentTarget).get("time");
-    setMessage("");
-    setSaving(true);
-    try {
-      const response = await fetch(`/api/orders/${order.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmed_delivery_time: time }),
-      });
-      if (!response.ok) throw new Error();
-      const data = await response.json();
-      onSaved(data.confirmed_delivery_time);
-      setEditing(false);
-      setMessage(data.confirmed_delivery_time ? "Time saved." : "Confirmation cleared.");
-    } catch {
-      setMessage("Couldn’t save the time. Refresh the order and try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
   const due = order.status === "cancelled" || order.payment_status === "paid" ? 0 : total;
-  const confirmed = order.confirmed_delivery_time;
-  const requested = order.preferred_delivery_time;
   return (
     <dialog
       ref={ref}
@@ -128,59 +99,14 @@ export default function OrderDetails({
       </header>
       <div className="divide-y divide-zinc-200 px-4 pb-8 sm:px-6">
         <section className="py-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-zinc-900">
-              <CalendarDays size={18} className="shrink-0 text-[#70416b]" />
-              {deliveryDate(order.delivery_date)}
-            </h3>
-            {!closed && !editing && (
-              <button
-                className={action + " shrink-0"}
-                onClick={() => {
-                  setMessage("");
-                  setEditing(true);
-                }}
-              >
-                {confirmed ? "Edit time" : "Set time"}
-              </button>
-            )}
-          </div>
-          {confirmed && <p className="font-medium text-emerald-800">Confirmed · {confirmed}</p>}
-          {requested && <p>Requested · {requested}</p>}
-          {!closed && editing && (
-            <form onSubmit={save} className="my-2 space-y-2 rounded-xl bg-zinc-50 p-3">
-              <label className="block font-medium">
-                Confirmed time (Dhaka)
-                <input
-                  name="time"
-                  maxLength={120}
-                  defaultValue={confirmed || ""}
-                  placeholder="e.g. 2–4 PM"
-                  required={!confirmed}
-                  className="mt-2 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base"
-                />
-              </label>
-              {confirmed && <p>Leave blank to clear the time.</p>}
-              <button
-                disabled={saving}
-                className="min-h-11 rounded-lg bg-zinc-900 px-4 text-white disabled:opacity-50"
-              >
-                {saving ? "Saving…" : "Save time"}
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                className="ml-4 min-h-11"
-                onClick={() => {
-                  setEditing(false);
-                  setMessage("");
-                }}
-              >
-                Cancel
-              </button>
-            </form>
+          <h3 className="flex items-center gap-2 text-base font-semibold text-zinc-900">
+            <CalendarDays size={18} className="shrink-0 text-[#70416b]" />
+            Event · {deliveryDate(order.delivery_date)}
+          </h3>
+          {order.preferred_delivery_time && (
+            <p className="mt-1 font-medium text-[#70416b]">{eventTimeLabel(order.preferred_delivery_time)} (Dhaka)</p>
           )}
-          <p role="status">{message}</p>
+          {order.confirmed_delivery_time && <p>Previously confirmed delivery · {order.confirmed_delivery_time}</p>}
           <div className="mt-3">
             {hasRecipient && <p className="mb-1 text-zinc-500">Recipient</p>}
             <Contact name={order.recipient_name || name} phone={order.recipient_phone || order.phone} />

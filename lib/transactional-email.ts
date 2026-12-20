@@ -46,7 +46,7 @@ export function renderEmail(event: Event) {
           ...(event.discount > 0 ? ["VIP savings − " + money(event.discount)] : []),
           "Delivery charge " + money(event.shipping),
           "Cash on delivery " + money(event.total),
-          "Requested delivery date " + event.delivery,
+          "Event date and time · " + event.delivery,
         ]
       : [`Your order status is now ${event.status}. You can view the latest details using the link below.`];
   const text = ["LilyPique", subject, ...lines, button + " " + url].join("\n\n");

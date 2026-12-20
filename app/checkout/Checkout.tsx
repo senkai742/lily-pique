@@ -167,7 +167,7 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
           note_card_message: data.get("note_card_message") ?? "",
           recipient_name: data.get("recipient_name"),
           recipient_phone: data.get("recipient_phone"),
-          preferred_delivery_time: data.get("preferred_delivery_time") ?? "",
+          event_time: data.get("event_time"),
         }),
       });
 
@@ -419,7 +419,7 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
                   <label htmlFor="delivery_date" className="mb-1.5 block text-sm font-medium text-text/70">
-                    Delivery or event date <span className="text-primary">*</span>
+                    Event date <span className="text-primary">*</span>
                   </label>
                   <input
                     id="delivery_date"
@@ -430,16 +430,10 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
                     className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text"
                   />
                   <p className="mt-2 text-xs text-text/60">
-                    Please allow at least 4 days. We’ll confirm delivery arrangements with you.
+                    Choose a date at least 4 days ahead.
                   </p>
                 </div>
-                <FormField
-                  label="Preferred delivery time (optional, subject to availability)"
-                  id="preferred_delivery_time"
-                  placeholder="e.g. 2–5 PM"
-                  maxLength={120}
-                  required={false}
-                />
+                <FormField label="Event time (Dhaka time)" id="event_time" type="time" />
                 <label className="col-span-2 flex items-center gap-2 text-sm font-medium">
                   <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
                   Deliver to someone else

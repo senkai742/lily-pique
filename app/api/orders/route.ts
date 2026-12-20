@@ -26,12 +26,15 @@ export async function POST(req: NextRequest) {
     const { user, membership } = await customerContext();
     const isVip = membership?.status === "active";
     if (!validDeliveryDate(body.delivery_date)) {
-      return NextResponse.json({ error: "Choose a delivery date at least 4 days in advance." }, { status: 400 });
+      return NextResponse.json({ error: "Choose an event date at least 4 days in advance." }, { status: 400 });
     }
     const noteCard = body.note_card_message ?? "";
-    const preferredTime = body.preferred_delivery_time ?? "";
-    if (typeof noteCard !== "string" || noteCard.length > 500 || typeof preferredTime !== "string" || preferredTime.length > 120 || (!isVip && noteCard.trim())) {
-      return NextResponse.json({ error: "Please check your member note card and delivery preference." }, { status: 400 });
+    const eventTime = body.event_time;
+    if (typeof eventTime !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(eventTime)) {
+      return NextResponse.json({ error: "Choose an event time in Dhaka time." }, { status: 400 });
+    }
+    if (typeof noteCard !== "string" || noteCard.length > 500 || (!isVip && noteCard.trim())) {
+      return NextResponse.json({ error: "Please check your VIP note card." }, { status: 400 });
     }
     const recipientName = body.recipient_name ?? "";
     const recipientPhone = body.recipient_phone ?? "";
@@ -91,7 +94,7 @@ export async function POST(req: NextRequest) {
         vip_discount: discount,
         note_card_message: isVip ? noteCard.trim() || null : null,
         delivery_date: body.delivery_date,
-        preferred_delivery_time: preferredTime.trim() || null,
+        preferred_delivery_time: eventTime,
         ...(recipientName.trim() && { recipient_name: recipientName.trim(), recipient_phone: recipientPhone.trim() }),
         first_name,
         last_name,
@@ -142,7 +145,7 @@ export async function POST(req: NextRequest) {
     }
 
     notifyAdmins("order",order.id);
-    notifyCustomer(email,{kind:"receipt",id:order.id,items:pricedItems,total:grand_total,delivery:body.delivery_date,discount,shipping});
+    notifyCustomer(email,{kind:"receipt",id:order.id,items:pricedItems,total:grand_total,delivery:`${body.delivery_date} at ${eventTime} (Dhaka time)`,discount,shipping});
     return NextResponse.json({ orderId: order.id }, { status: 201 });
 
   } catch (err) {

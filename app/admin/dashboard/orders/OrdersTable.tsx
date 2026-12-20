@@ -1,5 +1,5 @@
 "use client";
-import { compareDelivery, deliveryBucket } from "@/lib/deliveries";
+import { compareDelivery, deliveryBucket, eventTimeLabel } from "@/lib/deliveries";
 import { compareOrderQueue } from "@/config/vip";
 
 import { money } from "@/lib/money";
@@ -243,7 +243,7 @@ export default function OrdersTable({
         </label>
         <div className={showFilters ? "flex flex-wrap gap-3" : "hidden lg:flex lg:gap-3"}>
           <label>
-            Delivery date
+            Event date
             <input
               type="date"
               value={date}
@@ -305,14 +305,13 @@ export default function OrdersTable({
                 {order.first_name} {order.last_name}
               </span>
               <span className="block text-zinc-600">
-                {deliveryDate(order.delivery_date)}
+                Event · {deliveryDate(order.delivery_date)}
                 {deliveryBucket(order, today) === "overdue" && (
                   <strong className="text-red-700"> · Overdue</strong>
                 )}
               </span>
               <span className="block text-zinc-600">
-                {order.confirmed_delivery_time ||
-                  (order.preferred_delivery_time && "Requested · " + order.preferred_delivery_time)}
+                {eventTimeLabel(order.preferred_delivery_time) || order.confirmed_delivery_time}
               </span>
             </button>
             <div className="mt-2 flex items-center justify-between gap-2">
@@ -336,7 +335,7 @@ export default function OrdersTable({
               <th className="px-4 py-4 font-medium whitespace-nowrap">Placed</th>
               <th className="px-4 py-4 font-medium whitespace-nowrap">Customer</th>
               <th className="px-4 py-4 font-medium whitespace-nowrap">Ordered Items</th>
-              <th className="px-4 py-4 font-medium whitespace-nowrap">Delivery</th>
+              <th className="px-4 py-4 font-medium whitespace-nowrap">Event &amp; delivery</th>
               <th className="px-4 py-4 font-medium whitespace-nowrap">Total</th>
               <th className="px-4 py-4 font-medium whitespace-nowrap">Payment</th>
               <th className="px-4 py-4 font-medium whitespace-nowrap">Status</th>
@@ -447,11 +446,7 @@ export default function OrdersTable({
                         {deliveryBucket(order, today) === "overdue" && "· Overdue"}
                       </div>
                       <p className="max-w-48 whitespace-normal break-words text-purple-800">
-                        {order.confirmed_delivery_time
-                          ? "Confirmed · " + order.confirmed_delivery_time
-                          : order.preferred_delivery_time
-                            ? "Requested · " + order.preferred_delivery_time
-                            : "Time not set"}
+                        {eventTimeLabel(order.preferred_delivery_time) || order.confirmed_delivery_time || "Time unavailable"}
                       </p>
                       <div className="max-w-52 whitespace-normal break-words font-medium text-zinc-700">
                         {[order.address, order.city, order.district, order.postal_code]
@@ -508,13 +503,6 @@ export default function OrdersTable({
           key={selected.id}
           order={selected}
           close={() => setExpanded(null)}
-          onSaved={(value) =>
-            setOrders((current) =>
-              current.map((row) =>
-                row.id === selected.id ? { ...row, confirmed_delivery_time: value } : row,
-              ),
-            )
-          }
         />
       )}
     </div>

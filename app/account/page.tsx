@@ -1,3 +1,4 @@
+import { eventTimeLabel } from "@/lib/deliveries";
 import EmptyOrders from "./EmptyOrders";
 import { Crown, Package, Flower2, KeyRound, LogOut } from "lucide-react";
 import { customerDetails } from "@/lib/address-book";
@@ -42,7 +43,7 @@ export default async function AccountPage({
     db
       .from("orders")
       .select(
-        "id, created_at, grand_total, status, payment_status, vip_discount, delivery_date, confirmed_delivery_time, order_items(product_name,color,quantity)",
+        "id, created_at, grand_total, status, payment_status, vip_discount, delivery_date, preferred_delivery_time, confirmed_delivery_time, order_items(product_name,color,quantity)",
         { count: "exact" },
       )
       .eq("user_id", user.id)
@@ -196,7 +197,12 @@ export default async function AccountPage({
                   )}
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-primary/15 pt-4 text-sm">
                     <span>
-                      {order.delivery_date && stage >= 0 ? `Delivery · ${order.delivery_date}${order.confirmed_delivery_time ? " · " + order.confirmed_delivery_time : ""}` : ""}
+                      {order.delivery_date && stage >= 0 && (
+                        <>Event · {order.delivery_date}
+                          {order.preferred_delivery_time && ` · ${eventTimeLabel(order.preferred_delivery_time)} (Dhaka)`}
+                          {order.confirmed_delivery_time && <span className="block">Previously confirmed delivery · {order.confirmed_delivery_time}</span>}
+                        </>
+                      )}
                     </span>
                     <Reorder id={order.id} />
                   </div>

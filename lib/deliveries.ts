@@ -22,3 +22,12 @@ export function dhakaDate(now = new Date()) {
     day: "2-digit",
   }).format(now);
 }
+
+// Earlier orders stored free-form time requests in the same column.
+export function eventTimeLabel(value: string | null) {
+  if (!value) return "";
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return "Requested · " + value;
+  const [hour, minute] = value.split(":");
+  const h = Number(hour);
+  return `${h % 12 || 12}:${minute} ${h < 12 ? "AM" : "PM"}`;
+}

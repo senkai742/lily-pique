@@ -59,12 +59,12 @@ function checkoutFixture({ active = false, signedIn = false, earlyAccess = false
     'node:crypto': { randomUUID: () => 'test-token' },
   });
   const body = { first_name: 'Test', last_name: 'Buyer', email: 'test@example.com', phone: '01712345678', address: 'Street', city: 'Dhaka', district: 'Dhaka', postal_code: '1200',
-    delivery_zone: 'inside', policy_accepted: true, delivery_date: policy.earliestDeliveryDate(), grand_total: active ? 1040 : 1190, payment_method: 'cod',
+    delivery_zone: 'inside', policy_accepted: true, delivery_date: policy.earliestDeliveryDate(), event_time: "14:30", grand_total: active ? 1040 : 1190, payment_method: 'cod',
     items: [{ id: '11111111-1111-1111-1111-111111111111', color: 'Pink', quantity: 1 }], ...bodyChanges };
   return { captured, call: () => handler.POST({ json: async () => body }) };
 }
 test('VIP checkout charges discounted products plus full delivery, saves fulfillment benefits', async () => {
-  const f = checkoutFixture({ active: true, bodyChanges: { note_card_message: 'Happy birthday', preferred_delivery_time: 'Afternoon' } });
+  const f = checkoutFixture({ active: true, bodyChanges: { note_card_message: 'Happy birthday', event_time: '16:30' } });
   assert.equal((await f.call()).status, 201);
   assert.equal(f.captured.order.vip_discount, 150); assert.equal(f.captured.order.shipping, 190);
   assert.equal(f.captured.order.user_id, 'user-1'); assert.equal(f.captured.order.vip_member, true);
@@ -369,31 +369,35 @@ test('failed admin grant cleans up only the newly created user',async()=>{
   assert.equal(f.calls.at(-1),'cleanup:new-admin');
 });
 
-test('guest can request a time and send to a separate recipient without confirming a slot', async () => {
-  const f = checkoutFixture({bodyChanges:{recipient_name:' Robin ', recipient_phone:'01712345678', preferred_delivery_time:' Morning ', confirmed_delivery_time:'8 AM'}});
+test('guest sets event time and recipient at checkout', async () => {
+  const f = checkoutFixture({bodyChanges:{recipient_name:' Robin ', recipient_phone:'01712345678', event_time:'09:15', confirmed_delivery_time:'8 AM'}});
   assert.equal((await f.call()).status,201);
   assert.equal(f.captured.order.recipient_name,'Robin');
   assert.equal(f.captured.order.recipient_phone,'01712345678');
-  assert.equal(f.captured.order.preferred_delivery_time,'Morning');
+  assert.equal(f.captured.order.preferred_delivery_time,'09:15');
   assert.equal(f.captured.order.confirmed_delivery_time,undefined);
   assert.equal(f.captured.order.vip_member,false);
 });
 test('checkout rejects incomplete recipient and invalid time',async()=>{
-  for(const bodyChanges of [{recipient_name:'A'}, {recipient_phone:'01712345678'}, {recipient_name:'B',recipient_phone:'abc'}, {preferred_delivery_time:'a'.repeat(121)}]){
+  for(const bodyChanges of [{recipient_name:'A'}, {recipient_phone:'01712345678'}, {recipient_name:'B',recipient_phone:'abc'}, {event_time:null},{event_time:''},{event_time:'24:00'},{event_time:'12:60'},{event_time:'Afternoon'}]){
     const f=checkoutFixture({bodyChanges});
     assert.equal((await f.call()).status,400);
     assert.equal(f.captured.order,null);
   }
 });
-test('admin can record or clear a delivery window separately from order status',async()=>{
-  let saved;
-  const db={rpc:async()=>({data:true}),from:()=>db,update(v){saved=v;return db},eq:()=>db,neq:()=>db,maybeSingle:async()=>({data:saved}),select:()=>db};
+test('admin cannot override the customer event schedule',async()=>{
+  const db={rpc:async()=>({data:true})};
   const {PATCH}=load('app/api/orders/[id]/route.ts',{'next/server':{NextResponse:Response},'@/utils/supabase/server':{createClient:async()=>db},'@/lib/transactional-email':{}});
-  const patch=time=>PATCH({json:async()=>({confirmed_delivery_time:time})},{params:{id:'123'}});
-  assert.equal((await patch(' 2–4 PM ')).status,200);
-  assert.equal(saved.confirmed_delivery_time,'2–4 PM');
-  assert.equal(saved.status,undefined);
-  assert.equal((await patch('')).status,200);
-  assert.equal(saved.confirmed_delivery_time,null);
-  assert.equal((await patch(4)).status,400);
+  for (const field of ['delivery_date','event_time','preferred_delivery_time','confirmed_delivery_time']) {
+    const response=await PATCH({json:async()=>({status:'pending',[field]:'10:30'})},{params:{id:'123'}});
+    assert.equal(response.status,400);
+  }
+});
+test('event time uses Dhaka wall clock values and preserves older free-text requests',()=>{
+  const {eventTimeLabel}=load('lib/deliveries.ts',{'@/config/vip':policy});
+  assert.equal(eventTimeLabel('00:00'),'12:00 AM');
+  assert.equal(eventTimeLabel('12:00'),'12:00 PM');
+  assert.equal(eventTimeLabel('19:05'),'7:05 PM');
+  assert.equal(eventTimeLabel('Afternoon'),'Requested · Afternoon');
+  assert.equal(eventTimeLabel(null),'');
 });
