@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
+import StudentOffer from "./StudentOffer";
 import CartDrawer from "./cart/CartDrawer";
 import { CartProvider } from "../context/CartContext";
 
@@ -24,6 +25,7 @@ export default function ClientLayoutWrapper({
     <CartProvider>
       <Navbar />
       {children}
+      {!["/aiub", "/checkout", "/checkout/buy"].includes(pathname) && <StudentOffer />}
       <Footer />
       <CartDrawer />
     </CartProvider>
