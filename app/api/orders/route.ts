@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Enter your AIUB ID (XX-XXXXX-X) and upload a clear photo at least 300 pixels on each side, up to 3 MB.",
+            "Enter your AIUB ID and upload a clear photo at least 300 pixels on each side, up to 3 MB.",
         },
         { status: 400 },
       );

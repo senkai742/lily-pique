@@ -9,10 +9,8 @@ export default function CardFields() {
         <input
           name="aiubNumber"
           required
-          pattern="[0-9]{2}-[0-9]{5}-[0-9]"
-          placeholder="XX-XXXXX-X"
-          title="Use the format XX-XXXXX-X"
-          maxLength={10}
+          type="text"
+          placeholder="Enter your ID as shown on your card"
           className="mt-1 block w-full rounded-xl border border-primary/30 bg-white p-3 text-base"
         />
       </label>

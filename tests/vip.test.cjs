@@ -489,6 +489,8 @@ test('AIUB upload rejects fake images and stores a re-encoded photo in private s
   const file=data=>new File([data],'photo.png',{type:'image/png'});
   assert.equal(await route.uploadCard(file('invalid'),aiubFields.aiubNumber),null);
   const png=await sharp({create:{width:600,height:420,channels:3,background:'white'}}).png().toBuffer();
-  assert.ok(await route.uploadCard(file(png),aiubFields.aiubNumber));
+  assert.equal(await route.uploadCard(file(png),'   '),null);
+  assert.ok(await route.uploadCard(file(png),'  001A / 2026-B  '));
+  assert.equal(saved.number,'001A / 2026-B');
   assert.equal((await sharp(Buffer.from(saved.photo,'base64')).metadata()).format,'jpeg');
 });

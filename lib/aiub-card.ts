@@ -8,7 +8,7 @@ export const cards = () => orderDatabase().storage.from("aiub-verification");
 export async function uploadCard(file: FormDataEntryValue | null, number: unknown) {
   if (
     typeof number !== "string" ||
-    !/^\d{2}-\d{5}-\d$/.test(number.trim()) ||
+    !number.trim() ||
     !file ||
     typeof file === "string" ||
     !file.size ||
