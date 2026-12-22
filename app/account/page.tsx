@@ -1,3 +1,4 @@
+import { offerLabels, onHold, type OfferState } from "@/config/aiub";
 import { eventTimeLabel } from "@/lib/deliveries";
 import EmptyOrders from "./EmptyOrders";
 import { Crown, Package, Flower2, KeyRound, LogOut } from "lucide-react";
@@ -43,7 +44,7 @@ export default async function AccountPage({
     db
       .from("orders")
       .select(
-        "id, created_at, grand_total, status, payment_status, vip_discount, delivery_date, preferred_delivery_time, confirmed_delivery_time, order_items(product_name,color,quantity)",
+        "id, created_at, grand_total, status, payment_status, vip_discount, aiub_discount, aiub_pickup, aiub_state, delivery_date, preferred_delivery_time, confirmed_delivery_time, order_items(product_name,color,quantity)",
         { count: "exact" },
       )
       .eq("user_id", user.id)
@@ -163,7 +164,7 @@ export default async function AccountPage({
                     <Link className="underline underline-offset-4" href={`/track-order?id=${order.id}`}>
                       #{order.id.slice(0, 8).toUpperCase()}
                     </Link>
-                    <span>{money(Number(order.grand_total))}</span>
+                    <span>{onHold(order.aiub_state) && "Estimate · "}{money(Number(order.grand_total))}</span>
                   </div>
                   <p className="mt-2 text-sm text-text/75">
                     Placed{" "}
@@ -190,6 +191,11 @@ export default async function AccountPage({
                       {item.quantity} × {item.product_name} {item.color && `· ${item.color}`}
                     </p>
                   ))}
+                  {order.aiub_state && <p className="text-sm text-[#70416b]">
+                    AIUBian Offer · {offerLabels[order.aiub_state as OfferState]}
+                    {order.aiub_pickup && " · AIUB pickup"}
+                    {order.aiub_discount > 0 && " · −"+money(Number(order.aiub_discount))}
+                  </p>}
                   {order.vip_discount > 0 && (
                     <p className="mt-2 text-sm text-emerald-800">
                       VIP discount · {money(Number(order.vip_discount))}

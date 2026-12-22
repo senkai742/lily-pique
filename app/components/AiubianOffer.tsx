@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-export default function StudentOffer() {
+export default function AiubianOffer() {
   return (
     <Link
       href="/aiub"
@@ -14,11 +14,11 @@ export default function StudentOffer() {
         </div>
         <div className="flex flex-1 flex-col items-start gap-3 md:flex-row md:items-center md:justify-between">
           <div>
-            <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#77476a]">AIUB student offer</p>
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#77476a]">AIUBian Offer · AIUB students only</p>
             <p className="font-serif text-xl leading-snug sm:text-2xl">10% off bouquets &amp; free pickup at AIUB</p>
           </div>
           <span className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-[#70416b]">
-            View student benefits <ArrowRight size={17} aria-hidden className="transition-transform group-hover:translate-x-1" />
+            View AIUBian benefits <ArrowRight size={17} aria-hidden className="transition-transform group-hover:translate-x-1" />
           </span>
         </div>
       </div>

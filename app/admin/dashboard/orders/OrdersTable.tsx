@@ -2,6 +2,7 @@
 import { compareDelivery, deliveryBucket, eventTimeLabel } from "@/lib/deliveries";
 import { compareOrderQueue } from "@/config/vip";
 
+import { offerLabels,onHold,type OfferState } from "@/config/aiub";
 import { money } from "@/lib/money";
 import OrderDetails, { deliveryDate } from "./OrderDetails";
 
@@ -21,6 +22,10 @@ export type OrderItem = {
 };
 
 export type Order = {
+  aiub_state: OfferState|null;
+  aiub_changed_at:string|null;
+  aiub_pickup:boolean;
+  aiub_discount:number;
   id: string;
   created_at: string;
   first_name: string;
@@ -160,13 +165,14 @@ export default function OrdersTable({
   };
 
   function statusPicker(order: Order) {
+    if(order.aiub_state && onHold(order.aiub_state)) return <button className="max-w-44 rounded-xl bg-amber-50 px-3 py-2 text-left text-xs font-medium text-amber-900" onClick={()=>toggle(order.id)}>AIUBian · {offerLabels[order.aiub_state]}</button>;
     const statusKey = order.status?.toLowerCase() ?? "pending";
     return (
       <div className="relative inline-flex items-center">
         <select
           aria-label={`Status of order ${order.id.slice(0, 8)}`}
           value={statusKey}
-          disabled={updatingId === order.id}
+          disabled={updatingId === order.id || order.aiub_state==="cancelled"}
           onChange={(e) => handleStatusChange(order.id, e.target.value)}
           className={`min-h-11 lg:min-h-0 appearance-none cursor-pointer rounded-full pl-3 pr-7 py-1 text-xs font-medium border capitalize outline-none transition-all focus:ring-2 focus:ring-offset-1 focus:ring-zinc-400 disabled:opacity-50 ${STATUS_STYLES[statusKey] ?? STATUS_STYLES.pending}`}
         >
@@ -298,6 +304,7 @@ export default function OrdersTable({
             >
               <span className="flex justify-between gap-2 text-xs text-zinc-500">
                 <span>#{order.id.slice(0, 8).toUpperCase()}</span>
+                {order.aiub_pickup && <strong>AIUB pickup</strong>}
                 {order.vip_member && <strong className="text-purple-800">VIP</strong>}
                 <span className="font-semibold text-zinc-900">{money(Number(order.grand_total))}</span>
               </span>
@@ -449,11 +456,11 @@ export default function OrdersTable({
                         {eventTimeLabel(order.preferred_delivery_time) || order.confirmed_delivery_time || "Time unavailable"}
                       </p>
                       <div className="max-w-52 whitespace-normal break-words font-medium text-zinc-700">
-                        {[order.address, order.city, order.district, order.postal_code]
+                        {order.aiub_pickup?"AIUB pickup":[order.address, order.city, order.district, order.postal_code]
                           .filter(Boolean)
                           .join(", ") || "Address unavailable"}
                       </div>
-                      {order.delivery_zone && (
+                      {!order.aiub_pickup && order.delivery_zone && (
                         <div className="text-zinc-500 capitalize">{order.delivery_zone} Dhaka</div>
                       )}
                     </td>
@@ -466,7 +473,7 @@ export default function OrdersTable({
 
                     <td className="px-4 py-4 text-xs whitespace-nowrap">
                       <div>
-                        {order.payment_method === "bkash"
+                        {order.aiub_pickup?"Cash at pickup":order.payment_method === "bkash"
                           ? "bKash"
                           : order.payment_method === "nagad"
                             ? "Nagad"
@@ -502,6 +509,7 @@ export default function OrdersTable({
         <OrderDetails
           key={selected.id}
           order={selected}
+          update={patch=>setOrders(current=>current.map(row=>row.id===selected.id?{...row,...patch}:row))}
           close={() => setExpanded(null)}
         />
       )}

@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
       .select(`
         id, created_at, status, delivery_zone,
         first_name, last_name, phone,
-        subtotal, shipping, grand_total, vip_discount, delivery_date, note,
+        subtotal, shipping, grand_total, vip_discount, aiub_discount, aiub_pickup, aiub_state, delivery_date, note,
         order_items (
           id, product_name, color, color_hex, image, price, quantity
         )
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
         // Range filter on UUID prefix (e.g. '7a6c3e07')
         const minUuid = cleanId.padEnd(8, "0") + "-0000-0000-0000-000000000000";
         const maxUuid = cleanId.padEnd(8, "f") + "-ffff-ffff-ffff-ffffffffffff";
-        query = query.gte("id", minUuid).lte("id", maxUuid);
+        query = query.is("aiub_state", null).gte("id", minUuid).lte("id", maxUuid);
       } else {
         return NextResponse.json(
           { error: "Invalid Order ID format. Expected an 8-character code or full UUID." },
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
       }
     } else if (phoneParam) {
       const cleanPhone = phoneParam.replace(/[\s-]/g, "");
-      query = query.ilike("phone", `%${cleanPhone}%`);
+      query = query.is("aiub_state", null).ilike("phone", `%${cleanPhone}%`);
     }
 
     const { data: orders, error } = await query.limit(10);
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
 
     if (!orders || orders.length === 0) {
       return NextResponse.json(
-        { error: "No orders found matching your search. Please check the ID or phone number." },
+        { error: "Check the ID or phone number. For AIUBian orders use the full tracking link in your email." },
         { status: 404 }
       );
     }

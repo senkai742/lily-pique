@@ -84,3 +84,10 @@ returning a.user_id;
 
 3. Deploy and go to **Admin → Settings → Admin management → Add admin**. Enter a new email address and password. Share the credentials privately. The new admin can sign in immediately at /admin.
 4. **Remove admin** revokes dashboard access and staff alerts while preserving the login account. The owner cannot be removed from Settings.
+
+### AIUBian Offer
+
+1. In Supabase → SQL Editor run `supabase/migrations/20261222_aiubian_offer.sql` before deploying.
+2. In Vercel → Project → Settings → Environment Variables set `CRON_SECRET` using `openssl rand -hex 32`. Check `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY` for private storage and customer email.
+3. Redeploy and check Vercel Cron Jobs for `/api/aiub/cleanup`. Daily cleanup removes uploads older than seven days. Review normally removes them immediately.
+4. Under Admin → Orders review the full card against the order and ID number. Request a clearer photo if needed. Share any fallback response link only with the customer. Links expire after seven days and resending invalidates the previous link. Verify the original ID at pickup.

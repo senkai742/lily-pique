@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Flower2, GraduationCap, MapPin } from "lucide-react";
 
-const title = "10% off for AIUB students | LilyPique";
+const title = "AIUBian Offer · 10% off for AIUB students | LilyPique";
 const description =
   "AIUB students get 10% off, custom bouquets from ৳300 and free pickup at AIUB. Order at least 4 days before your event.";
 
@@ -14,8 +14,10 @@ export const metadata = {
 
 const conditions = [
   ["Eligibility", "This offer is exclusively for students of American International University-Bangladesh (AIUB)."],
+  ["Verification", "Select AIUBian Offer at checkout and upload a full photo of your AIUB student ID for this order. No account needed."],
+  ["VIP members", "Keep your 15% VIP discount and get free AIUB pickup after verification. Discounts don’t stack."],
   ["Custom bouquet minimum", "Custom bouquets start at ৳300. Share your price range so we can design within it."],
-  ["Pickup location", "The delivery fee is waived only for pickup at AIUB. Standard delivery policies apply elsewhere."],
+  ["Pickup location", "Bring your original AIUB ID for free pickup at AIUB. Standard delivery policies apply elsewhere."],
   ["Advance notice", "Place your order at least 4 days before your event."],
 ];
 
@@ -26,7 +28,7 @@ export default function AiubPage() {
         <div className="mx-auto grid max-w-6xl items-center gap-9 px-5 py-10 sm:px-10 md:grid-cols-[1.15fr_1fr] md:gap-12 md:py-16 lg:gap-20">
           <div>
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#77476a]">
-              <GraduationCap size={21} aria-hidden /> AIUB student offer
+              <GraduationCap size={21} aria-hidden /> AIUBian Offer
             </p>
             <h1 className="mt-5 font-serif text-[clamp(2.6rem,6vw,5rem)] leading-[1.08] tracking-tight">
               10% off <br />

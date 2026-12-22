@@ -4,6 +4,9 @@ import { VIP_DISCOUNT_PERCENT } from "@/config/vip";
 
 type Receipt = {
   kind: "receipt";
+  aiub?: boolean;
+  pickup?: boolean;
+  studentSavings?: number;
   id: string;
   total: number;
   delivery: string;
@@ -12,7 +15,11 @@ type Receipt = {
   items: { name: string; quantity: number; price: number }[];
 };
 type Status = { kind: "status"; id: string; status: string };
-type Event = Receipt | Status | { kind: "membership"; id: string };
+type Event =
+  | { kind: "aiub"; id: string; message: string; token?: string }
+  | Receipt
+  | Status
+  | { kind: "membership"; id: string };
 
 const site = "https://www.lilypique.com";
 const escapeHtml = (s: string) =>
@@ -26,29 +33,49 @@ const escapeHtml = (s: string) =>
 export function renderEmail(event: Event) {
   const vip = event.kind === "membership";
   const code = "#" + event.id.slice(0, 8).toUpperCase();
-  const url = site + (vip ? "/vip-membership" : "/track-order?id=" + encodeURIComponent(event.id));
-  const button = vip ? "View my benefits" : "Track my order";
-  const subject = vip
-    ? "Your VIP Bloom Club membership is active"
-    : event.kind === "receipt"
-      ? `Order ${code} received`
-      : `Order ${code} · ${event.status}`;
-  const lines = vip
-    ? [
-        `Welcome to VIP Bloom Club! Sign in to save ${VIP_DISCOUNT_PERCENT}% on products and receive priority order processing for life.`,
-      ]
-    : event.kind === "receipt"
+  const followUp = event.kind === "aiub" && event.token;
+  const url = followUp
+    ? site + "/aiub/respond#" + encodeURIComponent(followUp)
+    : site + (vip ? "/vip-membership" : "/track-order?id=" + encodeURIComponent(event.id));
+  const button = followUp ? "Review my order" : vip ? "View my benefits" : "Track my order";
+  const subject =
+    event.kind === "aiub"
+      ? `AIUBian Offer · Order ${code}`
+      : vip
+        ? "Your VIP Bloom Club membership is active"
+        : event.kind === "receipt"
+          ? `Order ${code} received`
+          : `Order ${code} · ${event.status}`;
+  const lines =
+    event.kind === "aiub"
       ? [
-          "Thank you for choosing LilyPique. We’ll call to confirm your delivery details.",
-          ...event.items.map(
-            (item) => `${item.quantity} × ${item.name} — ${money(item.quantity * item.price)}`,
-          ),
-          ...(event.discount > 0 ? ["VIP savings − " + money(event.discount)] : []),
-          "Delivery charge " + money(event.shipping),
-          "Cash on delivery " + money(event.total),
-          "Event date and time · " + event.delivery,
+          event.message,
+          ...(followUp ? ["This private link is valid for 7 days. Please don’t forward it."] : []),
         ]
-      : [`Your order status is now ${event.status}. You can view the latest details using the link below.`];
+      : vip
+        ? [
+            `Welcome to VIP Bloom Club! Sign in to save ${VIP_DISCOUNT_PERCENT}% on products and receive priority order processing for life.`,
+          ]
+        : event.kind === "receipt"
+          ? [
+              event.aiub
+                ? "AIUBian Offer verification pending. These prices are provisional. We’ll contact you if we need a new photo or your approval for a revised total."
+                : "Thank you for choosing LilyPique. We’ll call to confirm your delivery details.",
+              ...event.items.map(
+                (item) => `${item.quantity} × ${item.name} — ${money(item.quantity * item.price)}`,
+              ),
+              ...(event.discount > 0
+                ? [(event.studentSavings ? "AIUBian savings − " : "VIP savings − ") + money(event.discount)]
+                : []),
+              event.pickup
+                ? "Free pickup at AIUB · Bring your original AIUB ID."
+                : "Delivery charge " + money(event.shipping),
+              (event.pickup ? "Cash at pickup " : "Cash on delivery ") + money(event.total),
+              "Event date and time · " + event.delivery,
+            ]
+          : [
+              `Your order status is now ${event.status}. You can view the latest details using the link below.`,
+            ];
   const text = ["LilyPique", subject, ...lines, button + " " + url].join("\n\n");
   const html = `<!doctype html><html lang="en"><body style="margin:0;background:#f8f3f6;color:#493746;font:16px/1.6 Arial,sans-serif;padding:24px 12px">
   <div style="margin:auto;max-width:540px;background:white;border-radius:18px;overflow:hidden">
@@ -75,7 +102,9 @@ export function notifyCustomer(email: string, event: Event) {
         headers: {
           Authorization: "Bearer " + key,
           "Content-Type": "application/json",
-          ...(event.kind === "status" ? {} : { "Idempotency-Key": event.kind + "-" + event.id }),
+          ...(event.kind === "status" || event.kind === "aiub"
+            ? {}
+            : { "Idempotency-Key": event.kind + "-" + event.id }),
         },
         body: JSON.stringify({
           from: "LilyPique <noreply@lilypique.com>",

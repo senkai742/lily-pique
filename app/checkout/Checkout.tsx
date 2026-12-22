@@ -1,5 +1,7 @@
 "use client";
 
+import CardFields from "@/app/aiub/CardFields";
+import { aiubDiscount } from "@/config/aiub";
 import type { Details } from "@/lib/address-book";
 import { writeAddress } from "@/app/account/actions";
 import { money } from "@/lib/money";
@@ -80,6 +82,8 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
   const [account, setAccount] = useState<{ signedIn: boolean; vip: boolean; details: Details | null } | null>(
     null,
   );
+  const [offer, setOffer] = useState(false);
+  const [pickup, setPickup] = useState(false);
   const [gift, setGift] = useState(false);
   const [addressId, setAddressId] = useState("");
   const [save, setSave] = useState(false);
@@ -126,11 +130,12 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
       window.removeEventListener("focus", refreshAccount);
     };
   }, []);
-  const discount = vipDiscount(cartTotal, account?.vip === true);
+  const discount =
+    vipDiscount(cartTotal, account?.vip === true) + (offer ? aiubDiscount(cartTotal, !!account?.vip) : 0);
   const unitCount = cart.reduce((count, item) => count + item.quantity, 0);
   const insideCharge = getDeliveryCharge("inside", cartTotal - discount, unitCount);
   const outsideCharge = getDeliveryCharge("outside", cartTotal - discount, unitCount);
-  const shipping = deliveryZone === "inside" ? insideCharge : outsideCharge;
+  const shipping = pickup ? 0 : deliveryZone === "inside" ? insideCharge : outsideCharge;
   const grandTotal = Math.round((cartTotal - discount + shipping) * 100) / 100;
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -143,32 +148,39 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
     const data = new FormData(form);
 
     try {
+      const payload = JSON.stringify({
+        aiub: offer,
+        pickup,
+        first_name: data.get("first_name"),
+        last_name: data.get("last_name"),
+        email: data.get("email"),
+        phone: data.get("phone"),
+        address: data.get("address"),
+        city: data.get("city"),
+        district: data.get("district"),
+        postal_code: data.get("postal_code"),
+        note: data.get("note"),
+        delivery_zone: deliveryZone,
+        policy_accepted: data.get("policy_accepted") === "on",
+        subtotal: cartTotal,
+        shipping,
+        grand_total: grandTotal,
+        items: cart,
+        payment_method: "cod",
+        delivery_date: data.get("delivery_date"),
+        note_card_message: data.get("note_card_message") ?? "",
+        recipient_name: data.get("recipient_name"),
+        recipient_phone: data.get("recipient_phone"),
+        event_time: data.get("event_time"),
+      });
+      const upload = new FormData();
+      if (offer) {
+        upload.set("order", payload);
+        for (const key of ["card", "aiubNumber", "consent"]) upload.set(key, data.get(key)!);
+      }
       const res = await fetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          first_name: data.get("first_name"),
-          last_name: data.get("last_name"),
-          email: data.get("email"),
-          phone: data.get("phone"),
-          address: data.get("address"),
-          city: data.get("city"),
-          district: data.get("district"),
-          postal_code: data.get("postal_code"),
-          note: data.get("note"),
-          delivery_zone: deliveryZone,
-          policy_accepted: data.get("policy_accepted") === "on",
-          subtotal: cartTotal,
-          shipping,
-          grand_total: grandTotal,
-          items: cart,
-          payment_method: "cod",
-          delivery_date: data.get("delivery_date"),
-          note_card_message: data.get("note_card_message") ?? "",
-          recipient_name: data.get("recipient_name"),
-          recipient_phone: data.get("recipient_phone"),
-          event_time: data.get("event_time"),
-        }),
+        ...(offer ? { body: upload } : { headers: { "Content-Type": "application/json" }, body: payload }),
       });
 
       const result = await res.json();
@@ -179,7 +191,7 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
 
       if (!selection) basket.clearCart();
       setSubmitted(true);
-      if (save && details) {
+      if (save && details && !pickup) {
         data.set("userId", details.userId);
         const selected = new FormData();
         for (const key of ["userId", "label", "address", "city", "district", "postal_code", "delivery_zone"])
@@ -218,13 +230,15 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
         </div>
         <div>
           <span className="inline-block rounded-full bg-primary/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-primary">
-            Order Confirmed
+            {offer ? "AIUBian verification pending" : "Order Confirmed"}
           </span>
           <h1 className="mt-3 text-3xl sm:text-4xl font-serif font-bold text-text">
             Thank You for Your Order!
           </h1>
           <p className="mt-2 text-text/60 max-w-md mx-auto">
-            We&apos;ve received your request and will call you soon to confirm delivery details.
+            {offer
+              ? "We’ll review your AIUB ID before processing this order. Check your email for updates."
+              : "We’ve received your request and will call you soon to confirm delivery details."}
           </p>
         </div>
 
@@ -370,51 +384,103 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
 
             {/* Delivery */}
             <div className="rounded-2xl border border-primary/10 bg-white/80 backdrop-blur-sm p-7 shadow-sm">
-              <SectionHeading number="2" title="Delivery Address" />
-
-              <div className="mb-5">
-                {details && details.addresses.length > 0 && (
-                  <label className="mb-4 block text-sm font-medium">
-                    Saved address
-                    <select
-                      className="mt-1 block w-full rounded-xl border border-primary/25 bg-white p-3"
-                      value={addressId}
-                      onChange={(e) => {
-                        const id = e.target.value;
-                        setAddressId(id);
-                        setSave(false);
-                        setDeliveryZone(
-                          details.addresses.find((a) => a.id === id)?.delivery_zone ?? "inside",
-                        );
-                      }}
-                    >
-                      <option value="">Use a new address</option>
-                      {details.addresses.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.label} · {item.address}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <label htmlFor="delivery_zone" className="mb-1.5 block text-sm font-medium text-text/70">
-                  Delivery area
+              <SectionHeading number="2" title="Delivery & pickup" />
+              <div className="mb-5 rounded-2xl border border-primary/25 bg-secondary/20 p-4">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    className="mt-1 size-4 shrink-0"
+                    checked={offer}
+                    onChange={(e) => {
+                      setOffer(e.target.checked);
+                      setPickup(e.target.checked && !!account?.vip);
+                      if (account?.vip) setGift(false);
+                    }}
+                  />
+                  <span>
+                    <strong className="block text-[#70416b]">AIUBian Offer</strong>
+                    <span className="text-sm">
+                      {account?.vip
+                        ? "Free AIUB pickup for AIUB students · Keep your 15% VIP savings"
+                        : "Only for AIUB students · 10% off and free pickup at AIUB"}
+                    </span>
+                  </span>
                 </label>
-                <select
-                  id="delivery_zone"
-                  name="delivery_zone"
-                  value={deliveryZone}
-                  onChange={(event) => setDeliveryZone(event.target.value as keyof typeof deliveryCharges)}
-                  className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text focus:outline-2 focus:outline-primary"
-                >
-                  <option value="inside">
-                    Inside Dhaka — {insideCharge === 0 ? "Free delivery" : `৳${insideCharge}`}
-                  </option>
-                  <option value="outside">Outside Dhaka — ৳{outsideCharge}</option>
-                </select>
-                <p className="mt-2 text-sm text-text/70">{freeDeliveryMessage}</p>
-                <p className="mt-1 text-sm text-text/70">{additionalItemDeliveryMessage}</p>
+                {offer && (
+                  <div className="mt-4 space-y-4 border-t border-primary/20 pt-4">
+                    <p className="text-sm">
+                      {account?.vip
+                        ? "Your 15% VIP discount stays in place. Only campus pickup requires verification."
+                        : "Savings are subject to ID verification for this order."}
+                    </p>
+                    <CardFields />
+                    {!account?.vip && (
+                      <label className="flex gap-2 text-sm font-medium">
+                        <input
+                          type="checkbox"
+                          checked={pickup}
+                          onChange={(e) => {
+                            setPickup(e.target.checked);
+                            if (e.target.checked) setGift(false);
+                          }}
+                        />
+                        Free pickup at AIUB
+                      </label>
+                    )}
+                    {pickup && (
+                      <p className="text-sm">
+                        Bring your original AIUB student ID and pay in cash at pickup.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
+
+              {!pickup && (
+                <div className="mb-5">
+                  {details && details.addresses.length > 0 && (
+                    <label className="mb-4 block text-sm font-medium">
+                      Saved address
+                      <select
+                        className="mt-1 block w-full rounded-xl border border-primary/25 bg-white p-3"
+                        value={addressId}
+                        onChange={(e) => {
+                          const id = e.target.value;
+                          setAddressId(id);
+                          setSave(false);
+                          setDeliveryZone(
+                            details.addresses.find((a) => a.id === id)?.delivery_zone ?? "inside",
+                          );
+                        }}
+                      >
+                        <option value="">Use a new address</option>
+                        {details.addresses.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.label} · {item.address}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <label htmlFor="delivery_zone" className="mb-1.5 block text-sm font-medium text-text/70">
+                    Delivery area
+                  </label>
+                  <select
+                    id="delivery_zone"
+                    name="delivery_zone"
+                    value={deliveryZone}
+                    onChange={(event) => setDeliveryZone(event.target.value as keyof typeof deliveryCharges)}
+                    className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text focus:outline-2 focus:outline-primary"
+                  >
+                    <option value="inside">
+                      Inside Dhaka — {insideCharge === 0 ? "Free delivery" : `৳${insideCharge}`}
+                    </option>
+                    <option value="outside">Outside Dhaka — ৳{outsideCharge}</option>
+                  </select>
+                  <p className="mt-2 text-sm text-text/70">{freeDeliveryMessage}</p>
+                  <p className="mt-1 text-sm text-text/70">{additionalItemDeliveryMessage}</p>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
@@ -429,15 +495,15 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
                     min={earliestDeliveryDate()}
                     className="w-full rounded-xl border border-primary/20 bg-white px-4 py-3 text-sm text-text"
                   />
-                  <p className="mt-2 text-xs text-text/60">
-                    Choose a date at least 4 days ahead.
-                  </p>
+                  <p className="mt-2 text-xs text-text/60">Choose a date at least 4 days ahead.</p>
                 </div>
                 <FormField label="Event time (Dhaka time)" id="event_time" type="time" />
-                <label className="col-span-2 flex items-center gap-2 text-sm font-medium">
-                  <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
-                  Deliver to someone else
-                </label>
+                {!pickup && (
+                  <label className="col-span-2 flex items-center gap-2 text-sm font-medium">
+                    <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
+                    Deliver to someone else
+                  </label>
+                )}
                 {gift && (
                   <>
                     <FormField
@@ -473,59 +539,63 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
                     />
                   </div>
                 )}
-                <FormField
-                  label="Street Address"
-                  id="address"
-                  key={addressId + "address"}
-                  defaultValue={address?.address}
-                  placeholder="123 Rose Garden Lane"
-                />
-                <FormField
-                  label="City"
-                  id="city"
-                  key={addressId + "city"}
-                  defaultValue={address?.city}
-                  placeholder="Dhaka"
-                  half
-                />
-                <FormField
-                  label="District"
-                  id="district"
-                  key={addressId + "district"}
-                  defaultValue={address?.district}
-                  placeholder="Dhaka"
-                  half
-                />
-                <FormField
-                  label="Postal Code"
-                  id="postal_code"
-                  key={addressId + "postal_code"}
-                  defaultValue={address?.postal_code}
-                  placeholder="1200"
-                  half
-                />
-                {details && !details.addressError && !addressId && (
-                  <div className="col-span-2 text-sm">
-                    <label className="flex items-center gap-2">
-                      <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />{" "}
-                      Save this address to my account
-                    </label>
-                    {save && (
-                      <input
-                        name="label"
-                        required
-                        maxLength={60}
-                        aria-label="Address label"
-                        className="mt-2 w-full rounded-xl border p-3"
-                        placeholder="Address label (Home, Office…)"
-                      />
+                {!pickup && (
+                  <>
+                    <FormField
+                      label="Street Address"
+                      id="address"
+                      key={addressId + "address"}
+                      defaultValue={address?.address}
+                      placeholder="123 Rose Garden Lane"
+                    />
+                    <FormField
+                      label="City"
+                      id="city"
+                      key={addressId + "city"}
+                      defaultValue={address?.city}
+                      placeholder="Dhaka"
+                      half
+                    />
+                    <FormField
+                      label="District"
+                      id="district"
+                      key={addressId + "district"}
+                      defaultValue={address?.district}
+                      placeholder="Dhaka"
+                      half
+                    />
+                    <FormField
+                      label="Postal Code"
+                      id="postal_code"
+                      key={addressId + "postal_code"}
+                      defaultValue={address?.postal_code}
+                      placeholder="1200"
+                      half
+                    />
+                    {details && !details.addressError && !addressId && (
+                      <div className="col-span-2 text-sm">
+                        <label className="flex items-center gap-2">
+                          <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />{" "}
+                          Save this address to my account
+                        </label>
+                        {save && (
+                          <input
+                            name="label"
+                            required
+                            maxLength={60}
+                            aria-label="Address label"
+                            className="mt-2 w-full rounded-xl border p-3"
+                            placeholder="Address label (Home, Office…)"
+                          />
+                        )}
+                      </div>
                     )}
-                  </div>
+                  </>
                 )}
                 <FormField
-                  label="Delivery Note"
+                  label={pickup ? "Pickup note" : "Delivery Note"}
                   id="note"
-                  placeholder="e.g. Ring the bell"
+                  placeholder={pickup ? "Optional instructions" : "e.g. Ring the bell"}
                   required={false}
                   half
                 />
@@ -575,32 +645,37 @@ export default function Checkout({ selection }: { selection?: CartItem }) {
                 </div>
                 {discount > 0 && (
                   <div className="flex justify-between text-emerald-800">
-                    <span>VIP product savings (15%)</span>
+                    <span>{account?.vip ? "VIP product savings (15%)" : "AIUBian Offer (10%)"}</span>
                     <span>− {money(discount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span>Shipping</span>
+                  <span>{pickup ? "AIUB pickup" : "Shipping"}</span>
                   <span className={shipping === 0 ? "font-semibold text-emerald-700" : undefined}>
-                    {shipping === 0 ? "Free delivery" : money(shipping)}
+                    {pickup ? "Free" : shipping === 0 ? "Free delivery" : money(shipping)}
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-primary/10 pt-3 text-base font-bold text-text">
-                  <span>Total</span>
+                  <span>{offer ? "Total if approved" : "Total"}</span>
                   <span>{money(grandTotal)}</span>
                 </div>
               </div>
 
               <div className="mt-6 rounded-xl border border-primary/15 bg-primary/5 p-4">
-                <p className="text-sm font-semibold">Cash on Delivery</p>
-                <p className="mt-1 text-xs text-text/60">Pay the total amount when your order arrives.</p>
+                <p className="text-sm font-semibold">{pickup ? "Cash at pickup" : "Cash on Delivery"}</p>
+                <p className="mt-1 text-xs text-text/60">
+                  {offer
+                    ? "We’ll ask for your approval before changing the total or delivery arrangements."
+                    : "Pay the total amount when your order arrives."}
+                </p>
               </div>
               <div className="mt-5 rounded-xl border border-primary/15 bg-primary/5 p-4">
                 <p className="mb-3 text-sm font-semibold text-text">Before placing your order</p>
                 <ul className="space-y-2 text-xs leading-relaxed text-text/70">
                   {orderPolicies.map(({ title, text }) => (
                     <li key={title}>
-                      <strong>{title}:</strong> {text}
+                      <strong>{title}:</strong>{" "}
+                      {pickup && title === "Payment" ? "Pay in cash at AIUB pickup." : text}
                     </li>
                   ))}
                 </ul>

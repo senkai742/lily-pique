@@ -3,6 +3,8 @@ import Image from "next/image";
 import { CalendarDays, ChevronDown, Copy, MapPin, MessageCircle, Phone, X } from "lucide-react";
 import { eventTimeLabel } from "@/lib/deliveries";
 import { money } from "@/lib/money";
+import AiubReview from "./AiubReview";
+import { onHold } from "@/config/aiub";
 import type { Order } from "./OrdersTable";
 
 const action = "inline-flex min-h-11 items-center gap-2 font-medium text-[#70416b] hover:underline";
@@ -45,9 +47,11 @@ function Contact({ name, phone }: { name: string; phone: string }) {
 export default function OrderDetails({
   order,
   close,
+  update,
 }: {
   order: Order;
   close: () => void;
+  update:(patch:Partial<Order>)=>void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [copy, setCopy] = useState("Copy address");
@@ -98,6 +102,7 @@ export default function OrderDetails({
         </button>
       </header>
       <div className="divide-y divide-zinc-200 px-4 pb-8 sm:px-6">
+        <AiubReview order={order} update={update}/>
         <section className="py-4">
           <h3 className="flex items-center gap-2 text-base font-semibold text-zinc-900">
             <CalendarDays size={18} className="shrink-0 text-[#70416b]" />
@@ -112,12 +117,12 @@ export default function OrderDetails({
             <Contact name={order.recipient_name || name} phone={order.recipient_phone || order.phone} />
           </div>
           <p className="mt-1 whitespace-pre-line text-base leading-6 text-zinc-900">
-            {address || "Address unavailable"}
+            {order.aiub_pickup?"AIUB campus pickup":address || "Address unavailable"}
           </p>
-          {order.delivery_zone && (
+          {!order.aiub_pickup && order.delivery_zone && (
             <p className="mt-1 capitalize text-zinc-500">{order.delivery_zone} Dhaka</p>
           )}
-          {address && (
+          {address && !order.aiub_pickup && (
             <div className="flex flex-wrap gap-x-5">
               <button
                 className={action}
@@ -188,9 +193,9 @@ export default function OrderDetails({
         <details>
           <summary className={summary}>
             <span>
-              {due ? "Balance due" : "Order total"}
+              {onHold(order.aiub_state)?"Provisional total":due ? "Balance due" : "Order total"}
               <span className="block text-sm font-normal capitalize text-zinc-600">
-                {order.payment_method === "cod" ? "Cash on delivery" : order.payment_method} ·{" "}
+                {order.aiub_pickup?"Cash at pickup":order.payment_method === "cod" ? "Cash on delivery" : order.payment_method} ·{" "}
                 {order.payment_status}
               </span>
             </span>
@@ -202,6 +207,7 @@ export default function OrderDetails({
               <dt>Subtotal</dt>
               <dd>{money(Number(order.subtotal))}</dd>
             </div>
+            {order.aiub_discount>0 && <div className="flex justify-between"><dt>AIUBian Offer</dt><dd>−{money(Number(order.aiub_discount))}</dd></div>}
             {order.vip_discount > 0 && (
               <div className="flex justify-between">
                 <dt>VIP discount</dt>
@@ -217,7 +223,7 @@ export default function OrderDetails({
               <dd>{money(total)}</dd>
             </div>
             <div className="flex justify-between font-semibold">
-              <dt>Balance due</dt>
+              <dt>{onHold(order.aiub_state)?"On hold":"Balance due"}</dt>
               <dd>{money(due)}</dd>
             </div>
           </dl>
