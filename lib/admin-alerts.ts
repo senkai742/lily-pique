@@ -80,11 +80,11 @@ export function notifyAdmins(kind: "order" | "membership", id: string) {
         devices.data.map((device) => {
           const item = inbox.data.find((row) => row.user_id === device.user_id)!;
           return deliverPush(device, {
-            title: kind === "order" ? "LilyPique · New order" : "LilyPique · VIP request",
+            title: kind === "order" ? "LilyPique · New order" : "LilyPique · New VIP membership request",
             body:
               kind === "order"
                 ? "Open the dashboard to review this order."
-                : "A membership payment is ready for review.",
+                : "Review the bKash transaction before activating membership.",
             tag: item.id,
             url: "/admin/dashboard/notifications?open=" + item.id,
           });

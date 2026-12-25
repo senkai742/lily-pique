@@ -115,3 +115,17 @@ test("service worker displays and opens an admin alert with no site tabs open", 
   await pending;
   assert.equal(opened, "https://www.lilypique.com/admin/dashboard/notifications?open=abc");
 });
+
+test("VIP submissions send one review alert per subscribed device without membership details", async () => {
+  const f = fixture();
+  f.notifyAdmins("membership", "private-membership-id");
+  assert.equal(f.tasks.length, 1);
+  await f.tasks[0]();
+  assert.equal(f.sent.length, 2);
+  for (const alert of f.sent) {
+    assert.match(alert.title, /New VIP membership request/);
+    assert.match(alert.body, /bKash/);
+    assert.equal(alert.url, "/admin/dashboard/notifications?open=alert");
+    assert.ok(!JSON.stringify(alert).includes("private-membership-id"));
+  }
+});

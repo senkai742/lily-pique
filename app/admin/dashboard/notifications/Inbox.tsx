@@ -28,7 +28,7 @@ export default function Inbox({ open, items }: { open?: string; items: Alert[] }
     <>
       {error && <p role="alert">{error}</p>}
       {!items.length ? (
-        <p>New orders and VIP requests will appear here.</p>
+        <p>New orders and VIP membership requests will appear here.</p>
       ) : (
         <>
           <button onClick={() => read()} className="mb-3 block text-sm font-medium underline">
@@ -41,7 +41,7 @@ export default function Inbox({ open, items }: { open?: string; items: Alert[] }
                   onClick={() => read(item.id)}
                   className={`block w-full p-4 text-left hover:bg-zinc-100 ${item.read_at ? "" : "bg-purple-50 font-semibold"}`}
                 >
-                  {item.kind === "order" ? "New order" : "VIP payment request"} · #
+                  {item.kind === "order" ? "New order" : "New VIP membership request"} · #
                   {item.resource_id.slice(0, 8).toUpperCase()}
                   {!item.read_at && <span className="ml-2 text-xs text-purple-800">Unread</span>}
                   <span className="mt-1 block text-xs font-normal text-zinc-600">

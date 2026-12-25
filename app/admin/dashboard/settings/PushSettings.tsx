@@ -114,7 +114,7 @@ export default function PushSettings({ publicKey }: { publicKey: string }) {
         <Bell size={19} /> Device notifications
       </h2>
       <p className="my-3 text-sm text-zinc-600">
-        Get alerts for new orders and VIP payments even when the app or tab is closed. Signing out turns off
+        Get alerts for new orders and VIP membership requests even when the app or tab is closed. Signing out turns off
         alerts on this device.
       </p>
       {needsInstall ? (
